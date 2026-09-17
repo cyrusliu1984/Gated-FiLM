@@ -1,0 +1,16 @@
+torch>=1.10.0
+torchvision
+numpy>=1.20.0
+scipy
+numba
+pyquaternion
+pyyaml
+easydict
+scikit-image
+tqdm
+matplotlib>=3.4.0
+opencv-python
+pillow
+fire
+# Note: spconv-cu118 (or matching your CUDA version) and pcdet need to be installed:
+# pip install spconv-cu118
