@@ -4,6 +4,7 @@ import torch.nn.functional as F
 
 from .vfe_template import VFETemplate
 from .pillar_vfe import PFNLayer
+from .monotonic_gate import MonotonicDistanceGate
 
 
 class GatedPillarVFE(VFETemplate):
@@ -48,19 +49,18 @@ class GatedPillarVFE(VFETemplate):
         self.y_offset = self.voxel_y / 2 + point_cloud_range[1]
         self.z_offset = self.voxel_z / 2 + point_cloud_range[2]
 
-        # 可学习的距离门控网络 (输入为归一化距离 R/30.0)
-        self.gate_net = nn.Sequential(
-            nn.Linear(1, 16),
-            nn.ReLU(inplace=True),
-            nn.Linear(16, 2), # 分别对 rho_hat 和 delta_rho 控制门控开关
-            nn.Sigmoid()
+        self.gate_r_ref = float(self.model_cfg.get('GATE_R_REF', 30.0))
+        self.gate_hidden_dim = int(self.model_cfg.get('GATE_HIDDEN_DIM', 16))
+
+        # Monotonically decaying distance confidence gate (near-ON, far-OFF)
+        self.gate_net = MonotonicDistanceGate(
+            hidden_dim=self.gate_hidden_dim,
+            out_dim=2,
+            r_ref=self.gate_r_ref
         )
-        # 初始化先验：让距离在近处门控开，远处门控关
-        with torch.no_grad():
-            self.gate_net[0].weight.fill_(-0.5)
-            self.gate_net[0].bias.fill_(1.0)
-            self.gate_net[2].weight.fill_(-1.0)
-            self.gate_net[2].bias.fill_(1.0)
+
+    def inspect_gate_curve(self, distances=None):
+        return self.gate_net.inspect_gate_curve(distances=distances)
 
     def get_output_feature_dim(self):
         return self.num_filters[-1]
@@ -91,11 +91,9 @@ class GatedPillarVFE(VFETemplate):
         pts_raw_i = voxel_features[:, :, 3:4]
         pts_physics = voxel_features[:, :, 4:6] # [rho_hat, delta_rho]
 
-        pts_depth = torch.norm(pts_xyz, p=2, dim=-1, keepdim=True) # (M, max_pts, 1)
-        normalized_depth = pts_depth / 30.0
-        
-        gate = self.gate_net(normalized_depth) # (M, max_pts, 2)
-        # 物理通道门控调制：近处保留完整物理先验，远处自动衰减为0
+        pts_depth = torch.norm(pts_xyz, p=2, dim=-1, keepdim=True)  # (M, max_pts, 1)
+        gate = self.gate_net(pts_depth)  # (M, max_pts, 2)
+        # 物理通道门控调制：近处保留完整物理先验，远处单调衰减为0
         gated_physics = pts_physics * gate
 
         # 重组调制后的点特征: [x, y, z, raw_i, gated_rho, gated_delta]
@@ -117,6 +115,6 @@ class GatedPillarVFE(VFETemplate):
         features *= mask
         for pfn in self.pfn_layers:
             features = pfn(features)
-        features = features.squeeze()
+        features = features.squeeze(1)
         batch_dict['pillar_features'] = features
         return batch_dict

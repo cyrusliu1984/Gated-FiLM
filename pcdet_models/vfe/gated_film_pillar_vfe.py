@@ -4,6 +4,7 @@ import torch.nn.functional as F
 
 from .vfe_template import VFETemplate
 from .pillar_vfe import PFNLayer
+from .monotonic_gate import MonotonicDistanceGate
 
 
 class GatedFilmPillarVFE(VFETemplate):
@@ -57,29 +58,28 @@ class GatedFilmPillarVFE(VFETemplate):
         self.z_offset = self.voxel_z / 2 + point_cloud_range[2]
 
         out_dim = self.num_filters[-1]
+        self.gate_r_ref = float(self.model_cfg.get('GATE_R_REF', 30.0))
+        self.gate_hidden_dim = int(self.model_cfg.get('GATE_HIDDEN_DIM', 16))
 
-        # 1. 距离门控网络 (输入归一化距离 R/30.0，输出2维权重分别控制 rho_hat 和 delta_rho)
-        self.gate_net = nn.Sequential(
-            nn.Linear(1, 16),
-            nn.ReLU(inplace=True),
-            nn.Linear(16, 2),
-            nn.Sigmoid()
+        # 1. Monotonically decaying distance confidence gate:
+        #    provably near-ON (R <= 15m -> ~0.95), smooth decay around R_ref, far-OFF (R -> inf => g -> 0)
+        self.gate_net = MonotonicDistanceGate(
+            hidden_dim=self.gate_hidden_dim,
+            out_dim=2,
+            r_ref=self.gate_r_ref
         )
-        with torch.no_grad():
-            self.gate_net[0].weight.fill_(-0.5)
-            self.gate_net[0].bias.fill_(1.0)
-            self.gate_net[2].weight.fill_(-1.0)
-            self.gate_net[2].bias.fill_(1.0)
 
-        # 2. FiLM 发生器 (输入门控物理特征均值 2 维，输出 2 * out_dim)
+        # 2. Zero-initialized FiLM generator (input: pillar-averaged gated [rho_hat, delta_rho])
         self.film_generator = nn.Sequential(
             nn.Linear(2, 32),
             nn.ReLU(inplace=True),
             nn.Linear(32, 2 * out_dim)
         )
-        # 零初始化
         nn.init.zeros_(self.film_generator[2].weight)
         nn.init.zeros_(self.film_generator[2].bias)
+
+    def inspect_gate_curve(self, distances=None):
+        return self.gate_net.inspect_gate_curve(distances=distances)
 
     def get_output_feature_dim(self):
         return self.num_filters[-1]
@@ -129,10 +129,9 @@ class GatedFilmPillarVFE(VFETemplate):
         base_pillar = features.squeeze(1) # (M, 64)
 
         # 3. 门控残差调制
-        # 步骤 3.1：点级距离门控过滤
-        norm_depth = pts_depth / 30.0
-        gate = self.gate_net(norm_depth) # (M, max_pts, 2)
-        gated_physics = pts_physics * gate # 远处自动平滑衰减为 0
+        # 步骤 3.1：点级单调衰减距离门控过滤
+        gate = self.gate_net(pts_depth)  # (M, max_pts, 2)
+        gated_physics = pts_physics * gate  # 近处充分激活，远处 provably 衰减为 0
 
         # 步骤 3.2：Pillar 级平均聚合
         valid_pts = torch.clamp(voxel_num_points.type_as(voxel_features).view(-1, 1), min=1.0)

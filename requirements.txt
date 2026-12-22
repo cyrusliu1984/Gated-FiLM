@@ -1,4 +1,4 @@
-torch>=1.10.0
+torch>=2.0.0
 torchvision
 numpy>=1.20.0
 scipy
@@ -12,5 +12,5 @@ matplotlib>=3.4.0
 opencv-python
 pillow
 fire
-# Note: spconv-cu118 (or matching your CUDA version) and pcdet need to be installed:
+# Install OpenPCDet and spconv matching your CUDA version, e.g.:
 # pip install spconv-cu118

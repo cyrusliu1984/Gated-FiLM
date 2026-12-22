@@ -1,0 +1,191 @@
+{
+  "seed": 42,
+  "score_thresh": 0.4,
+  "iou_thresh": 0.7,
+  "cases": [
+    {
+      "case": "Case A: Near/Mid-Range Rescue",
+      "kind": "rescue",
+      "frame_id": "0011_000250",
+      "num_gt_cars": 15,
+      "focal_gt_indices": [
+        2
+      ],
+      "focal_gt_distances_m": [
+        22.32
+      ],
+      "models": {
+        "baseline": {
+          "tp": 4,
+          "fp": 1,
+          "focal_gt_details": [
+            {
+              "gt_idx": 2,
+              "dist_m": 22.32,
+              "matched": false,
+              "best_iou": 0.0,
+              "best_score": 0.0
+            }
+          ]
+        },
+        "gated_film": {
+          "tp": 6,
+          "fp": 2,
+          "focal_gt_details": [
+            {
+              "gt_idx": 2,
+              "dist_m": 22.32,
+              "matched": true,
+              "best_iou": 0.785,
+              "best_score": 0.426
+            }
+          ]
+        },
+        "purm_pointpillar": {
+          "tp": 7,
+          "fp": 1,
+          "focal_gt_details": [
+            {
+              "gt_idx": 2,
+              "dist_m": 22.32,
+              "matched": true,
+              "best_iou": 0.806,
+              "best_score": 0.407
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "Case B: False-Positive Suppression",
+      "kind": "fp_suppress",
+      "frame_id": "0018_000062",
+      "num_gt_cars": 2,
+      "focal_gt_indices": [],
+      "focal_gt_distances_m": [],
+      "models": {
+        "baseline": {
+          "tp": 0,
+          "fp": 3,
+          "focal_gt_details": []
+        },
+        "gated_film": {
+          "tp": 2,
+          "fp": 0,
+          "focal_gt_details": []
+        },
+        "purm_pointpillar": {
+          "tp": 2,
+          "fp": 0,
+          "focal_gt_details": []
+        }
+      }
+    },
+    {
+      "case": "Case C: Mid/Far-Range Localization",
+      "kind": "far_rescue",
+      "frame_id": "0011_000312",
+      "num_gt_cars": 9,
+      "focal_gt_indices": [
+        7
+      ],
+      "focal_gt_distances_m": [
+        66.54
+      ],
+      "models": {
+        "baseline": {
+          "tp": 7,
+          "fp": 1,
+          "focal_gt_details": [
+            {
+              "gt_idx": 7,
+              "dist_m": 66.54,
+              "matched": false,
+              "best_iou": 0.617,
+              "best_score": 0.416
+            }
+          ]
+        },
+        "gated_film": {
+          "tp": 7,
+          "fp": 0,
+          "focal_gt_details": [
+            {
+              "gt_idx": 7,
+              "dist_m": 66.54,
+              "matched": false,
+              "best_iou": 0.0,
+              "best_score": 0.0
+            }
+          ]
+        },
+        "purm_pointpillar": {
+          "tp": 8,
+          "fp": 0,
+          "focal_gt_details": [
+            {
+              "gt_idx": 7,
+              "dist_m": 66.54,
+              "matched": true,
+              "best_iou": 0.721,
+              "best_score": 0.422
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "Case D: Far-Range Sparsity Boundary",
+      "kind": "boundary",
+      "frame_id": "0018_000160",
+      "num_gt_cars": 6,
+      "focal_gt_indices": [
+        5
+      ],
+      "focal_gt_distances_m": [
+        50.57
+      ],
+      "models": {
+        "baseline": {
+          "tp": 5,
+          "fp": 1,
+          "focal_gt_details": [
+            {
+              "gt_idx": 5,
+              "dist_m": 50.57,
+              "matched": false,
+              "best_iou": 0.699,
+              "best_score": 0.48
+            }
+          ]
+        },
+        "gated_film": {
+          "tp": 5,
+          "fp": 2,
+          "focal_gt_details": [
+            {
+              "gt_idx": 5,
+              "dist_m": 50.57,
+              "matched": false,
+              "best_iou": 0.633,
+              "best_score": 0.538
+            }
+          ]
+        },
+        "purm_pointpillar": {
+          "tp": 5,
+          "fp": 1,
+          "focal_gt_details": [
+            {
+              "gt_idx": 5,
+              "dist_m": 50.57,
+              "matched": false,
+              "best_iou": 0.665,
+              "best_score": 0.459
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

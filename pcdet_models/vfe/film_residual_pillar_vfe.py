@@ -55,6 +55,7 @@ class FilmResidualPillarVFE(VFETemplate):
         self.z_offset = self.voxel_z / 2 + point_cloud_range[2]
 
         out_dim = self.num_filters[-1]
+        self.gate_r_ref = float(self.model_cfg.get('GATE_R_REF', 30.0))
 
         # FiLM 发生器：输入为 [norm_depth, rho_hat, delta_rho]，输出维度为 2 * out_dim (gamma, beta)
         self.film_generator = nn.Sequential(
@@ -116,7 +117,7 @@ class FilmResidualPillarVFE(VFETemplate):
 
         # 3. 物理残差调制 (FiLM)
         # 计算 Pillar 级别的平均物理量与平均距离
-        norm_depth = pts_depth / 30.0
+        norm_depth = pts_depth / self.gate_r_ref
         phys_input = torch.cat([norm_depth, pts_physics], dim=-1) # (M, max_pts, 3)
         phys_mean = (phys_input * mask).sum(dim=1) / torch.clamp(voxel_num_points.type_as(voxel_features).view(-1, 1), min=1.0) # (M, 3)
 

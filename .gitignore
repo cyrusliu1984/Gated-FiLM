@@ -2,30 +2,14 @@
 __pycache__/
 *.py[cod]
 *$py.class
-
-# C extensions
 *.so
 
 # Distribution / packaging
-.Python
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
 
-# PyTorch checkpoints and heavy datasets
+# PyTorch checkpoints, heavy datasets, and archives
 *.pth
 *.pt
 *.pkl
@@ -33,12 +17,18 @@ share/python-wheels/
 *.tar.gz
 *.zip
 
-# Data directories (User should download KITTI separately)
+# Local data and experiment outputs
 data/
 datasets/
 experiments/
+experiments_p0/
+experiments_p1_seq/
+OpenPCDet/
 logs/
 checkpoints/
+output/
+eval_results/
+wandb/
 
 # Virtual environments
 venv/
@@ -47,15 +37,10 @@ ENV/
 venv_pir/
 .env
 
-# IDE and Editors
+# IDE and OS files
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 .DS_Store
-
-# Temporary outputs
-output/
-eval_results/
-wandb/
