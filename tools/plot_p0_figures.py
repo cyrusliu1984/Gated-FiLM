@@ -392,6 +392,36 @@ def _draw_mini_pool_zero(ax, x0, y0, w, h):
     visio_ortho_arrow(ax, [(x0 + 0.40 * w, y0 + 0.29 * h), (x0 + 0.54 * w, y0 + 0.42 * h)], color=PALETTE['indigo'], lw=1.0)
 
 
+def _draw_mini_cnn_backbone(ax, x0, y0, w, h):
+    """Mini icon for 2D/3D CNN Backbone: 3-stage stacked conv feature maps shrinking left-to-right."""
+    from matplotlib.patches import Rectangle
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.06',
+        facecolor='#F8FAFC', edgecolor='#CBD5E1', lw=0.75, zorder=4,
+    ))
+    # Draw 3 stacked feature-map stages (progressively smaller height, deeper channel stack)
+    stages = [
+        (x0 + 0.08 * w, y0 + 0.22 * h, 0.16 * w, 0.56 * h, 3, '#BFDBFE', '#2563EB'),
+        (x0 + 0.40 * w, y0 + 0.28 * h, 0.16 * w, 0.44 * h, 3, '#93C5FD', '#1D4ED8'),
+        (x0 + 0.72 * w, y0 + 0.34 * h, 0.16 * w, 0.32 * h, 3, '#60A5FA', '#1E3A8A'),
+    ]
+    for sx, sy, sw, sh, n_layers, fc, ec in stages:
+        for k in range(n_layers - 1, -1, -1):
+            dx = k * 0.028 * w
+            dy = k * 0.045 * h
+            ax.add_patch(Rectangle(
+                (sx + dx, sy + dy), sw, sh,
+                facecolor=fc, edgecolor=ec, lw=0.85, alpha=0.92, zorder=5 + (n_layers - k),
+            ))
+    # Tiny connecting conv arrows
+    visio_ortho_arrow(ax, [(x0 + 0.31 * w, y0 + 0.52 * h), (x0 + 0.39 * w, y0 + 0.52 * h)],
+                      color=PALETTE['slate'], lw=1.0)
+    visio_ortho_arrow(ax, [(x0 + 0.63 * w, y0 + 0.52 * h), (x0 + 0.71 * w, y0 + 0.52 * h)],
+                      color=PALETTE['slate'], lw=1.0)
+    ax.text(x0 + 0.50 * w, y0 + 0.11 * h, '2D / Sparse 3D Conv Layers',
+            ha='center', va='center', fontsize=6.4, fontweight='bold', color='#1E3A8A', zorder=9)
+
+
 def _draw_mini_bev_output(ax, x0, y0, w, h):
     """Mini icon for Output: BEV detected car (green/teal rotated box) + muted clutter."""
     from matplotlib.patches import Polygon
@@ -418,101 +448,136 @@ def _draw_mini_bev_output(ax, x0, y0, w, h):
 
 
 def plot_purm_architecture_vector(out_dir: Path):
-    """Visual, low-formula, Microsoft Visio-compatible schematic of the PURM encoder."""
-    fig, ax = plt.subplots(figsize=(13.8, 6.2), dpi=300)
-    ax.set_xlim(0.0, 14.55)
-    ax.set_ylim(0.0, 6.50)
+    """Visual, low-formula, three-stage Visio schematic clearly placing PURM+FiLM inside front-end VFE before CNN backbone."""
+    fig, ax = plt.subplots(figsize=(14.8, 6.65), dpi=300)
+    ax.set_xlim(0.0, 15.52)
+    ax.set_ylim(0.0, 6.96)
     ax.axis('off')
 
-    # --- Container 1: Top Geometry Highway ---
-    bg_top = FancyBboxPatch(
-        (2.35, 3.68), 9.30, 2.60,
-        boxstyle='round,pad=0.0,rounding_size=0.14',
-        facecolor=PALETTE['blue_bg'], edgecolor='#93B7DC',
-        linewidth=1.15, linestyle='--', zorder=1,
-    )
-    ax.add_patch(bg_top)
+    # =========================================================================
+    # STAGE 1 OUTER MASTER CONTAINER: PURM-Enhanced Front-End VFE
+    # =========================================================================
+    ax.add_patch(FancyBboxPatch(
+        (2.22, 0.14), 9.50, 6.68,
+        boxstyle='round,pad=0.0,rounding_size=0.16',
+        facecolor='#FAFCFF', edgecolor='#0F766E',
+        linewidth=1.65, linestyle='--', zorder=0.5,
+    ))
     ax.text(
-        2.55, 6.06, 'Front-End Geometry Stream  (Inside VFE, Before CNN Backbone; Exact Baseline at t = 0)',
-        ha='left', va='center', fontsize=8.4, fontweight='bold', color=PALETTE['blue'],
-        bbox=dict(boxstyle='round,pad=0.22', facecolor=PALETTE['blue_pill'], edgecolor='#93B7DC', lw=0.75),
+        6.97, 6.56,
+        'Stage 1: PURM-Enhanced Front-End VFE   (Plug-In Replacement Before CNN Backbone)',
+        ha='center', va='center', fontsize=8.8, fontweight='bold', color='#FFFFFF',
+        bbox=dict(boxstyle='round,pad=0.28', facecolor='#0F766E', edgecolor='#0F766E', lw=0.8),
+        zorder=5,
+    )
+
+    # --- Sub-Lane 1A: Top Geometry Stream ---
+    ax.add_patch(FancyBboxPatch(
+        (2.38, 3.74), 9.18, 2.50,
+        boxstyle='round,pad=0.0,rounding_size=0.13',
+        facecolor=PALETTE['blue_bg'], edgecolor='#93B7DC',
+        linewidth=1.0, linestyle='-', zorder=1,
+    ))
+    ax.text(
+        2.55, 6.02, 'Geometry Stream  (Raw 3D xyz Untouched; Exact Baseline at t = 0)',
+        ha='left', va='center', fontsize=8.1, fontweight='bold', color=PALETTE['blue'],
+        bbox=dict(boxstyle='round,pad=0.20', facecolor=PALETTE['blue_pill'], edgecolor='#93B7DC', lw=0.75),
         zorder=4,
     )
 
-    # --- Container 2: Bottom Physics & Reliability Side-Branch ---
-    bg_bot = FancyBboxPatch(
-        (2.35, 0.20), 9.30, 3.00,
-        boxstyle='round,pad=0.0,rounding_size=0.14',
+    # --- Sub-Lane 1B: Bottom Physics & Reliability Side-Branch ---
+    ax.add_patch(FancyBboxPatch(
+        (2.38, 0.28), 9.18, 3.02,
+        boxstyle='round,pad=0.0,rounding_size=0.13',
         facecolor=PALETTE['teal_bg'], edgecolor='#7CC5BE',
-        linewidth=1.15, linestyle='--', zorder=1,
-    )
-    ax.add_patch(bg_bot)
+        linewidth=1.0, linestyle='-', zorder=1,
+    ))
     ax.text(
-        2.55, 0.42, 'PURM Side-Branch  (Calibrate Intensity  →  Gate Far/Noisy Clutter  →  Safe Residual Tuning)',
-        ha='left', va='center', fontsize=8.3, fontweight='bold', color=PALETTE['teal'],
-        bbox=dict(boxstyle='round,pad=0.22', facecolor=PALETTE['teal_pill'], edgecolor='#7CC5BE', lw=0.75),
+        2.55, 0.50, 'PURM Radiometric Side-Branch  (Calibrate Intensity  →  Gate Clutter  →  Safe Residual Tuning)',
+        ha='left', va='center', fontsize=8.0, fontweight='bold', color=PALETTE['teal'],
+        bbox=dict(boxstyle='round,pad=0.20', facecolor=PALETTE['teal_pill'], edgecolor='#7CC5BE', lw=0.75),
         zorder=4,
+    )
+
+    # =========================================================================
+    # STAGE 2 OUTER MASTER CONTAINER: Downstream Detector (Unchanged)
+    # =========================================================================
+    ax.add_patch(FancyBboxPatch(
+        (12.74, 0.14), 2.64, 6.68,
+        boxstyle='round,pad=0.0,rounding_size=0.16',
+        facecolor='#F8FAFC', edgecolor='#475569',
+        linewidth=1.65, linestyle='--', zorder=0.5,
+    ))
+    ax.text(
+        14.06, 6.56, 'Stage 2: Downstream',
+        ha='center', va='center', fontsize=8.6, fontweight='bold', color='#FFFFFF',
+        bbox=dict(boxstyle='round,pad=0.28', facecolor='#334155', edgecolor='#334155', lw=0.8),
+        zorder=5,
+    )
+    ax.text(
+        14.06, 6.14, '(Unchanged Detector)',
+        ha='center', va='center', fontsize=7.5, fontweight='bold', color='#475569', zorder=5,
     )
 
     # --- Left Input Card ---
     ax.add_patch(FancyBboxPatch(
-        (0.15 + 0.045, 2.25 - 0.045), 1.72, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (0.14 + 0.045, 2.38 - 0.045), 1.70, 2.16, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
     ))
     ax.add_patch(FancyBboxPatch(
-        (0.15, 2.25), 1.72, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (0.14, 2.38), 1.70, 2.16, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#FFFFFF', edgecolor=PALETTE['slate'], lw=1.25, zorder=3,
     ))
     ax.add_patch(FancyBboxPatch(
-        (0.15, 3.98), 1.72, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (0.14, 4.12), 1.70, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#E2E8F0', edgecolor=PALETTE['slate'], lw=1.05, zorder=4,
     ))
-    ax.text(1.01, 4.19, 'Raw LiDAR Scan', ha='center', va='center',
-            fontsize=8.6, fontweight='bold', color=PALETTE['ink'], zorder=5)
-    _draw_mini_lidar_scan(ax, 0.25, 2.95, 1.52, 0.92)
-    ax.text(1.01, 2.60, '3D points (x, y, z)\n+ raw intensity I',
-            ha='center', va='center', fontsize=7.6, color=PALETTE['ink'], linespacing=1.28, zorder=5)
+    ax.text(0.99, 4.33, 'Raw LiDAR Scan', ha='center', va='center',
+            fontsize=8.5, fontweight='bold', color=PALETTE['ink'], zorder=5)
+    _draw_mini_lidar_scan(ax, 0.24, 3.08, 1.50, 0.92)
+    ax.text(0.99, 2.72, '3D points (x, y, z)\n+ raw intensity I',
+            ha='center', va='center', fontsize=7.5, color=PALETTE['ink'], linespacing=1.28, zorder=5)
 
-    # --- Top Row Card A: Standard Backbone Encoder ---
+    # --- Top Row Card A: Base Pillar / Voxel VFE ---
     ax.add_patch(FancyBboxPatch(
-        (2.55 + 0.045, 3.88 - 0.045), 4.20, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (2.55 + 0.045, 3.90 - 0.045), 4.15, 1.88, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
     ))
     ax.add_patch(FancyBboxPatch(
-        (2.55, 3.88), 4.20, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (2.55, 3.90), 4.15, 1.88, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#FFFFFF', edgecolor=PALETTE['blue'], lw=1.25, zorder=3,
     ))
     ax.add_patch(FancyBboxPatch(
-        (2.55, 5.38), 4.20, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (2.55, 5.36), 4.15, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor=PALETTE['blue_pill'], edgecolor=PALETTE['blue'], lw=1.05, zorder=4,
     ))
-    ax.text(4.65, 5.59, 'Front-End VFE (Pillar / Voxel)', ha='center', va='center',
-            fontsize=8.8, fontweight='bold', color=PALETTE['blue'], zorder=5)
-    _draw_mini_pillar_voxel(ax, 2.70, 4.28, 3.90, 0.98)
-    ax.text(4.65, 4.07, 'Initial PillarVFE or MeanVFE encoding (raw 3D xyz untouched)',
+    ax.text(4.625, 5.57, 'Base Pillar / Voxel VFE', ha='center', va='center',
+            fontsize=8.7, fontweight='bold', color=PALETTE['blue'], zorder=5)
+    _draw_mini_pillar_voxel(ax, 2.70, 4.30, 3.85, 0.95)
+    ax.text(4.625, 4.09, 'Initial PillarVFE or MeanVFE (raw 3D xyz untouched)',
             ha='center', va='center', fontsize=7.1, color=PALETTE['subink'], zorder=5)
 
-    # --- Top Row Card B: Gentle Residual Modulation (FiLM) ---
+    # --- Top Row Card B: Zero-Init Residual Tuning (FiLM) ---
     ax.add_patch(FancyBboxPatch(
-        (7.20 + 0.045, 3.88 - 0.045), 4.25, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (7.18 + 0.045, 3.90 - 0.045), 4.22, 1.88, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
     ))
     ax.add_patch(FancyBboxPatch(
-        (7.20, 3.88), 4.25, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (7.18, 3.90), 4.22, 1.88, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#FFFFFF', edgecolor=PALETTE['teal'], lw=1.25, zorder=3,
     ))
     ax.add_patch(FancyBboxPatch(
-        (7.20, 5.38), 4.25, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (7.18, 5.36), 4.22, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor=PALETTE['teal_pill'], edgecolor=PALETTE['teal'], lw=1.05, zorder=4,
     ))
-    ax.text(9.325, 5.59, 'Zero-Init Residual Tuning (FiLM)', ha='center', va='center',
-            fontsize=8.8, fontweight='bold', color=PALETTE['teal'], zorder=5)
-    _draw_mini_film_knob(ax, 7.36, 4.28, 3.93, 0.98)
-    ax.text(9.325, 4.07, 'Pillar: bounded 64D FiLM  |  Voxel: bounded I + 2 cues',
+    ax.text(9.29, 5.57, 'Zero-Init Residual Tuning (FiLM)', ha='center', va='center',
+            fontsize=8.7, fontweight='bold', color=PALETTE['teal'], zorder=5)
+    _draw_mini_film_knob(ax, 7.34, 4.30, 3.90, 0.95)
+    ax.text(9.29, 4.09, 'Pillar: bounded 64D FiLM  |  Voxel: bounded I + 2 cues',
             ha='center', va='center', fontsize=6.9, fontweight='bold', color=PALETTE['ink'], zorder=5)
 
     # --- Bottom Row: 4 Equal-Width Visual Step Cards ---
-    bw, bh, by, gap = 2.04, 2.24, 0.76, 0.246
+    bw, bh, by, gap = 2.02, 2.24, 0.80, 0.256
     bx = [2.55 + i * (bw + gap) for i in range(4)]
 
     cards = [
@@ -544,56 +609,84 @@ def plot_purm_architecture_vector(out_dir: Path):
             facecolor=hfc, edgecolor=ec, lw=1.0, zorder=4,
         ))
         ax.text(cx + bw / 2, by + bh - 0.20, title, ha='center', va='center',
-                fontsize=8.2, fontweight='bold', color=ec, zorder=5)
+                fontsize=8.1, fontweight='bold', color=ec, zorder=5)
         draw_icon(ax, cx + 0.12, by + 0.90, bw - 0.24, 0.84)
         ax.text(cx + bw / 2, by + 0.45, desc, ha='center', va='center',
-                fontsize=7.3, color=PALETTE['ink'], linespacing=1.30, zorder=5)
+                fontsize=7.2, color=PALETTE['ink'], linespacing=1.30, zorder=5)
 
-    # --- Right Output Card ---
+    # --- Right Column Top Card: 2D / 3D CNN Backbone ---
     ax.add_patch(FancyBboxPatch(
-        (12.22 + 0.045, 2.25 - 0.045), 2.18, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        (12.90 + 0.045, 3.80 - 0.045), 2.32, 2.12, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
     ))
     ax.add_patch(FancyBboxPatch(
-        (12.22, 2.25), 2.18, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
-        facecolor='#FFFFFF', edgecolor=PALETTE['slate'], lw=1.25, zorder=3,
+        (12.90, 3.80), 2.32, 2.12, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#FFFFFF', edgecolor='#334155', lw=1.25, zorder=3,
     ))
     ax.add_patch(FancyBboxPatch(
-        (12.22, 3.98), 2.18, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
-        facecolor='#E2E8F0', edgecolor=PALETTE['slate'], lw=1.05, zorder=4,
+        (12.90, 5.50), 2.32, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#DBEAFE', edgecolor='#334155', lw=1.05, zorder=4,
     ))
-    ax.text(13.31, 4.19, 'CNN Backbone & Head', ha='center', va='center',
-            fontsize=8.3, fontweight='bold', color=PALETTE['ink'], zorder=5)
-    _draw_mini_bev_output(ax, 12.34, 2.95, 1.94, 0.92)
-    ax.text(13.31, 2.58, 'PointPillars (2D CNN)\nSECOND / CenterPoint (3D)',
-            ha='center', va='center', fontsize=7.2, color=PALETTE['ink'], linespacing=1.28, zorder=5)
+    ax.text(14.06, 5.71, '2D / 3D CNN Backbone', ha='center', va='center',
+            fontsize=8.2, fontweight='bold', color='#1E3A8A', zorder=5)
+    _draw_mini_cnn_backbone(ax, 13.02, 4.44, 2.08, 0.95)
+    ax.text(14.06, 4.10, 'PointPillars (2D CNN)\nSECOND / CenterPoint (3D)',
+            ha='center', va='center', fontsize=7.1, color=PALETTE['ink'], linespacing=1.26, zorder=5)
 
-    # --- Crisp 90-Degree Orthogonal Visio Connectors ---
-    # Split bus from Input
-    visio_ortho_arrow(ax, [(1.87, 3.32), (2.12, 3.32), (2.12, 4.84), (2.55, 4.84)], color=PALETTE['blue'])
-    visio_ortho_arrow(ax, [(1.87, 3.32), (2.12, 3.32), (2.12, 1.88), (bx[0], 1.88)], color=PALETTE['teal'])
+    # --- Right Column Bottom Card: 3D Detection Head ---
+    ax.add_patch(FancyBboxPatch(
+        (12.90 + 0.045, 0.64 - 0.045), 2.32, 2.30, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (12.90, 0.64), 2.32, 2.30, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#FFFFFF', edgecolor='#334155', lw=1.25, zorder=3,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (12.90, 2.52), 2.32, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor='#334155', lw=1.05, zorder=4,
+    ))
+    ax.text(14.06, 2.73, '3D Detection Head', ha='center', va='center',
+            fontsize=8.2, fontweight='bold', color=PALETTE['ink'], zorder=5)
+    _draw_mini_bev_output(ax, 13.02, 1.38, 2.08, 1.02)
+    ax.text(14.06, 0.99, '3D Boxes & Classes\n(+AP, -7% to -10% FP)',
+            ha='center', va='center', fontsize=7.1, color=PALETTE['ink'], linespacing=1.26, zorder=5)
 
-    # Top horizontal connector
-    visio_ortho_arrow(ax, [(6.75, 4.84), (7.20, 4.84)], color=PALETTE['blue'])
+    # =========================================================================
+    # CRISP 90-DEGREE ORTHOGONAL VISIO CONNECTORS
+    # =========================================================================
+    # Split bus from Input into Stage 1
+    visio_ortho_arrow(ax, [(1.84, 3.46), (2.04, 3.46), (2.04, 4.84), (2.55, 4.84)], color=PALETTE['blue'])
+    visio_ortho_arrow(ax, [(1.84, 3.46), (2.04, 3.46), (2.04, 1.92), (bx[0], 1.92)], color=PALETTE['teal'])
 
-    # Bottom horizontal chain
-    visio_ortho_arrow(ax, [(bx[0] + bw, 1.88), (bx[1], 1.88)], color=PALETTE['teal'])
-    visio_ortho_arrow(ax, [(bx[1] + bw, 1.88), (bx[2], 1.88)], color=PALETTE['teal'])
-    visio_ortho_arrow(ax, [(bx[2] + bw, 1.88), (bx[3], 1.88)], color=PALETTE['ochre'])
+    # Top horizontal connector inside Stage 1
+    visio_ortho_arrow(ax, [(6.70, 4.84), (7.18, 4.84)], color=PALETTE['blue'])
+
+    # Bottom horizontal chain inside Stage 1
+    visio_ortho_arrow(ax, [(bx[0] + bw, 1.92), (bx[1], 1.92)], color=PALETTE['teal'])
+    visio_ortho_arrow(ax, [(bx[1] + bw, 1.92), (bx[2], 1.92)], color=PALETTE['teal'])
+    visio_ortho_arrow(ax, [(bx[2] + bw, 1.92), (bx[3], 1.92)], color=PALETTE['ochre'])
 
     # Vertical FiLM conditioning arrow straight up into Top-Right Modulation block
     mid_x3 = bx[3] + bw / 2
     visio_ortho_arrow(
-        ax, [(mid_x3, by + bh), (mid_x3, 3.88)],
+        ax, [(mid_x3, by + bh), (mid_x3, 3.90)],
         color=PALETTE['indigo'], label='Scale & Shift',
-        lx=mid_x3 + 0.62, ly=3.44,
+        lx=mid_x3 + 0.56, ly=3.52,
     )
 
-    # Top-Right Modulation -> Right CNN Backbone & Head
+    # Straight horizontal output arrow: Stage 1 (FiLM) -> Stage 2 (2D/3D CNN Backbone)
     visio_ortho_arrow(
-        ax, [(11.45, 4.84), (11.88, 4.84), (11.88, 3.32), (12.22, 3.32)],
-        color=PALETTE['teal'], label='To CNN\nBackbone',
-        lx=11.88, ly=5.28,
+        ax, [(11.40, 4.84), (12.90, 4.84)],
+        color='#0F766E', lw=1.9, label='Tuned VFE\nFeatures',
+        lx=12.23, ly=5.28,
+    )
+
+    # Vertical downstream arrow inside Stage 2: CNN Backbone -> 3D Detection Head
+    visio_ortho_arrow(
+        ax, [(14.06, 3.80), (14.06, 2.94)],
+        color='#334155', lw=1.6, label='BEV\nFeatures',
+        lx=14.60, ly=3.37,
     )
 
     save_all_formats(fig, out_dir, 'fig2_purm_architecture')
