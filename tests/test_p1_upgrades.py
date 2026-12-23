@@ -214,38 +214,43 @@ def test_purm_pillar_and_voxel_vfe():
     from _vfe_p1_pkg.purm_vfe import PURMPillarVFE, PURMVoxelVFE
     from _vfe_p1_pkg.mean_vfe import MeanVFE
 
-    # 1. PURMPillarVFE (PointPillars)
-    pcfg = AttrDict({
-        'USE_NORM': False,
-        'WITH_DISTANCE': False,
-        'USE_ABSLOTE_XYZ': True,
-        'NUM_FILTERS': [64],
-        'GATE_R_REF': 30.0,
-        'GATE_HIDDEN_DIM': 16,
-    })
-    pvfe = PURMPillarVFE(pcfg, num_point_features=8, voxel_size=[0.16, 0.16, 4.0], point_cloud_range=[0, -39.68, -3, 69.12, 39.68, 1])
-    for M in (10, 1):
-        v = torch.randn(M, 32, 8)
-        v[:, :, 0] = v[:, :, 0].abs() * 20.0 + 5.0
-        v[:, :, 3] = v[:, :, 3].abs()
-        v[:, :, 6] = torch.clamp(v[:, :, 6].abs(), 0.1, 1.0)
-        v[:, :, 7] = torch.clamp(v[:, :, 7].abs(), 0.0, 1.0)
-        b = {'voxels': v, 'voxel_num_points': torch.randint(1, 32, (M,)), 'voxel_coords': torch.zeros((M, 4), dtype=torch.int32)}
-        out = pvfe(b)['pillar_features']
-        assert out.shape == (M, 64)
-        out.sum().backward()
+    # 1. PURMPillarVFE (PointPillars — test both v1 relu/unbounded and v2 softplus/bounded)
+    for gact, bfilm in [('relu', False), ('softplus', True)]:
+        pcfg = AttrDict({
+            'USE_NORM': False,
+            'WITH_DISTANCE': False,
+            'USE_ABSLOTE_XYZ': True,
+            'NUM_FILTERS': [64],
+            'GATE_ACT': gact,
+            'BOUNDED_FILM': bfilm,
+            'GAMMA_SCALE': 0.5,
+            'BETA_SCALE': 0.25,
+            'GATE_R_REF': 30.0,
+            'GATE_HIDDEN_DIM': 16,
+        })
+        pvfe = PURMPillarVFE(pcfg, num_point_features=8, voxel_size=[0.16, 0.16, 4.0], point_cloud_range=[0, -39.68, -3, 69.12, 39.68, 1])
+        for M in (10, 1):
+            v = torch.randn(M, 32, 8)
+            v[:, :, 0] = v[:, :, 0].abs() * 20.0 + 5.0
+            v[:, :, 3] = v[:, :, 3].abs()
+            v[:, :, 6] = torch.clamp(v[:, :, 6].abs(), 0.1, 1.0)
+            v[:, :, 7] = torch.clamp(v[:, :, 7].abs(), 0.0, 1.0)
+            b = {'voxels': v, 'voxel_num_points': torch.randint(1, 32, (M,)), 'voxel_coords': torch.zeros((M, 4), dtype=torch.int32)}
+            out = pvfe(b)['pillar_features']
+            assert out.shape == (M, 64)
+            out.sum().backward()
 
-    # Exact t=0 baseline equivalence under extreme physics perturbation
-    pvfe_eval = PURMPillarVFE(pcfg, num_point_features=8, voxel_size=[0.16, 0.16, 4.0], point_cloud_range=[0, -39.68, -3, 69.12, 39.68, 1]).eval()
-    va = torch.randn(6, 32, 8)
-    vb = va.clone()
-    vb[:, :, 4:8] = torch.randn(6, 32, 4) * 5.0
-    vnp = torch.randint(1, 32, (6,))
-    vc = torch.zeros((6, 4), dtype=torch.int32)
-    with torch.no_grad():
-        fa = pvfe_eval({'voxels': va, 'voxel_num_points': vnp, 'voxel_coords': vc})['pillar_features']
-        fb = pvfe_eval({'voxels': vb, 'voxel_num_points': vnp, 'voxel_coords': vc})['pillar_features']
-    assert (fa - fb).abs().max().item() == 0.0, "PURMPillarVFE t=0 equivalence failed!"
+        # Exact t=0 baseline equivalence under extreme physics perturbation
+        pvfe_eval = PURMPillarVFE(pcfg, num_point_features=8, voxel_size=[0.16, 0.16, 4.0], point_cloud_range=[0, -39.68, -3, 69.12, 39.68, 1]).eval()
+        va = torch.randn(6, 32, 8)
+        vb = va.clone()
+        vb[:, :, 4:8] = torch.randn(6, 32, 4) * 5.0
+        vnp = torch.randint(1, 32, (6,))
+        vc = torch.zeros((6, 4), dtype=torch.int32)
+        with torch.no_grad():
+            fa = pvfe_eval({'voxels': va, 'voxel_num_points': vnp, 'voxel_coords': vc})['pillar_features']
+            fb = pvfe_eval({'voxels': vb, 'voxel_num_points': vnp, 'voxel_coords': vc})['pillar_features']
+        assert (fa - fb).abs().max().item() == 0.0, f"PURMPillarVFE ({gact}/{bfilm}) t=0 equivalence failed!"
 
     # 2. PURMVoxelVFE (SECOND / Voxel-RCNN — test both v1 and bounded+softplus v2)
     for extra, bounded, gact in [(4, False, 'relu'), (0, False, 'relu'), (2, True, 'softplus')]:
@@ -334,7 +339,7 @@ def test_radiometric_robustness_corruptions():
 def test_all_yaml_configs():
     cfg_dir = PROJECT_ROOT / 'configs' if (PROJECT_ROOT / 'configs').exists() else PROJECT_ROOT
     cfg_files = sorted(cfg_dir.glob('cfgs_*.yaml'))
-    assert len(cfg_files) == 16, f"Expected 16 config files, found {len(cfg_files)}: {[p.name for p in cfg_files]}"
+    assert len(cfg_files) == 17, f"Expected 17 config files, found {len(cfg_files)}: {[p.name for p in cfg_files]}"
     for p in cfg_files:
         raw = p.read_text()
         assert '/home/uvte' not in raw, f"Hardcoded /home/uvte path in {p.name}"
@@ -353,7 +358,7 @@ def test_training_radiometric_aug():
     from pir_bounded_module import BoundedPhysicsIntensityRectifier
     from train_unified import apply_training_radiometric_aug, VARIANT_CONFIGS
 
-    for v in ('baseline_radaug', 'gated_film_radaug', 'purm_pointpillar_radaug'):
+    for v in ('baseline_radaug', 'gated_film_radaug', 'purm_pointpillar_radaug', 'purm_pointpillar_v2', 'purm_pointpillar_v2_radaug'):
         assert v in VARIANT_CONFIGS, f"Missing {v} in VARIANT_CONFIGS"
 
     rng = np.random.default_rng(123)

@@ -41,6 +41,7 @@ VARIANT_CONFIGS = {
     'gated_film':           ('cfgs_gated_film_pointpillar.yaml',     'pir6'),
     # P1: Upgraded PURM (Physics-Uncertainty Radiometric Modulation) + External Baselines
     'purm_pointpillar':     ('cfgs_purm_pointpillar.yaml',           'pir8'),
+    'purm_pointpillar_v2':  ('cfgs_purm_pointpillar_v2.yaml',        'pir8'),
     'intensity_hist':       ('cfgs_intensity_hist_pointpillar.yaml', 'raw4'),
     'se_fusion':            ('cfgs_se_fusion_pointpillar.yaml',      'pir6'),
     # P1: Multi-Backbone Generalization (SECOND Sparse 3D CNN, CenterPoint Anchor-Free, Voxel-RCNN Two-Stage)
@@ -52,15 +53,16 @@ VARIANT_CONFIGS = {
     'voxel_rcnn_baseline':  ('cfgs_baseline_voxel_rcnn.yaml',        'raw4'),
     'voxel_rcnn_purm':      ('cfgs_purm_voxel_rcnn.yaml',            'pir8'),
     # P1 Follow-Up: Physics-consistent Radiometric Gain/Gamma/Noise Training Augmentation
-    'baseline_radaug':          ('cfgs_baseline_pointpillar.yaml',   'raw4'),
-    'gated_film_radaug':        ('cfgs_gated_film_pointpillar.yaml', 'pir6'),
-    'purm_pointpillar_radaug':  ('cfgs_purm_pointpillar.yaml',       'pir8'),
+    'baseline_radaug':             ('cfgs_baseline_pointpillar.yaml',   'raw4'),
+    'gated_film_radaug':           ('cfgs_gated_film_pointpillar.yaml', 'pir6'),
+    'purm_pointpillar_radaug':     ('cfgs_purm_pointpillar.yaml',       'pir8'),
+    'purm_pointpillar_v2_radaug':  ('cfgs_purm_pointpillar_v2.yaml',    'pir8'),
 }
 
 GATED_VARIANTS = {
-    'gated_pir', 'film_res', 'gated_film', 'purm_pointpillar',
+    'gated_pir', 'film_res', 'gated_film', 'purm_pointpillar', 'purm_pointpillar_v2',
     'second_purm', 'second_purm_v2', 'centerpoint_purm', 'voxel_rcnn_purm',
-    'gated_film_radaug', 'purm_pointpillar_radaug',
+    'gated_film_radaug', 'purm_pointpillar_radaug', 'purm_pointpillar_v2_radaug',
 }
 
 

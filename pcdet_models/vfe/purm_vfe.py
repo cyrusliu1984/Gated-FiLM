@@ -46,11 +46,16 @@ class PURMPillarVFE(VFETemplate):
         out_dim = self.num_filters[-1]
         self.gate_r_ref = float(self.model_cfg.get('GATE_R_REF', 30.0))
         self.gate_hidden_dim = int(self.model_cfg.get('GATE_HIDDEN_DIM', 16))
+        self.gate_activation = str(self.model_cfg.get('GATE_ACT', 'relu'))
+        self.bounded_film = bool(self.model_cfg.get('BOUNDED_FILM', False))
+        self.gamma_scale = float(self.model_cfg.get('GAMMA_SCALE', 0.5))
+        self.beta_scale = float(self.model_cfg.get('BETA_SCALE', 0.25))
 
         self.purm = PhysicsUncertaintyRadiometricModulator(
             r0=float(self.model_cfg.get('PIR_R0', 10.0)),
             r_ref=self.gate_r_ref,
             gate_hidden_dim=self.gate_hidden_dim,
+            gate_activation=self.gate_activation,
         )
 
         # Zero-initialized FiLM generator: 8D physics summary -> 2 * out_dim (gamma, beta)
@@ -115,7 +120,13 @@ class PURMPillarVFE(VFETemplate):
         film_params = self.film_generator(phys_summary)
         gamma, beta = torch.chunk(film_params, 2, dim=-1)
 
-        batch_dict['pillar_features'] = base_pillar * (1.0 + torch.tanh(gamma)) + beta
+        if self.bounded_film:
+            batch_dict['pillar_features'] = (
+                base_pillar * (1.0 + self.gamma_scale * torch.tanh(gamma))
+                + self.beta_scale * torch.tanh(beta)
+            )
+        else:
+            batch_dict['pillar_features'] = base_pillar * (1.0 + torch.tanh(gamma)) + beta
         return batch_dict
 
 

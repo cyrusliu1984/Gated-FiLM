@@ -4,7 +4,7 @@
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0%2B-orange.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Official PyTorch implementation of **"Physics-Uncertainty-Guided Radiometric Modulation for Backbone-Agnostic and Robust 3D LiDAR Object Detection"** (including stabilized **PURM-Voxel v2**, **PURM-Pillar**, and monotonic **Gated-FiLM v1**).
+Official PyTorch implementation of **"Physics-Uncertainty-Guided Radiometric Modulation for Backbone-Agnostic and Robust 3D LiDAR Object Detection"** — unified **PURM** (Softplus monotonic uncertainty gating + zero-initialized bounded FiLM) across **PointPillars**, **SECOND**, and **CenterPoint**.
 
 ---
 
@@ -15,8 +15,8 @@ Raw LiDAR intensity encodes surface reflectance cues complementary to 3D geometr
 **PURM** links differentiable radiometric calibration with 3D feature learning through three coupled modules:
 
 1. **GPU-Vectorized Range-Image Observables (`physics_preproc/pir_module.py`)**: Extracts 8-channel observables (`[x, y, z, I_raw, rho_hat, delta_rho, cos_theta, normal_conf]`) with an adaptive depth-discontinuity filter (Eq. 4) in **2.01 ms** per 100k-point scan on an RTX A6000.
-2. **Differentiable Mixture Calibration & Factorized Uncertainty Gating (`pcdet_models/vfe/physics_uncertainty_modulator.py`, `monotonic_gate.py`)**: Learns range/incidence exponents ($\alpha_\phi, \kappa_\phi$), a zero-initialized AGC residual, and a diffuse-versus-retro-reflective mixture gate ($\pi_{\text{retro}}$), gated by a structurally monotonic distance prior (ReLU v1 / non-dying Softplus v2) multiplied by first-order error-propagation variance cues.
-3. **Zero-Initialized Backbone-Agnostic FiLM Integration (`pcdet_models/vfe/purm_vfe.py`)**: Guarantees exact equivalence to the base encoder (`PillarVFE` / `MeanVFE`) at initialization ($t = 0$) across **PointPillars** (2D pillar), **SECOND** (sparse 3D anchor-based), and **CenterPoint** (sparse 3D anchor-free).
+2. **Differentiable Mixture Calibration & Factorized Uncertainty Gating (`pcdet_models/vfe/physics_uncertainty_modulator.py`, `monotonic_gate.py`)**: Learns range/incidence exponents ($\alpha_\phi, \kappa_\phi$), a zero-initialized AGC residual, and a diffuse-versus-retro-reflective mixture gate ($\pi_{\text{retro}}$), gated by a smooth, structurally monotonic Softplus distance prior multiplied by first-order error-propagation variance cues.
+3. **Zero-Initialized Bounded FiLM Integration (`pcdet_models/vfe/purm_vfe.py`)**: Uses a single bounded modulation law ($0.5\tanh\gamma$ scaling, $0.25\tanh\beta$ shifting) guaranteeing exact equivalence to the base encoder (`PillarVFE` / `MeanVFE`) at initialization ($t = 0$) across **PointPillars** (2D pillar), **SECOND** (sparse 3D anchor-based), and **CenterPoint** (sparse 3D anchor-free).
 
 ![PURM Architecture](docs/fig2_purm_architecture.png)
 
@@ -33,20 +33,18 @@ Evaluated on **714 completely unseen validation scans** across 5 held-out routes
 | **PointPillars** | Raw Baseline (`PillarVFE`) | 3 | 77.10 ± 2.57 | 53.01 ± 0.85 | 48.91 ± 1.33 | 68.57 ± 0.77 | 60.04 ± 0.80 | 25.39 | 637 | 17.4 |
 | PointPillars | Early Fusion-6 | 1 | 76.14 | 52.17 | 47.62 | 68.98 | 60.70 | 25.07 | 603 | 19.1 |
 | PointPillars | SE-Attention [CVPR'18] | 1 | 75.91 | 53.14 | 48.73 | 67.16 | 60.26 | 26.46 | 619 | 20.9 |
-| PointPillars | Intensity-Hist [Sensors'24] | 1 | **84.88** | 55.58 | 50.78 | **70.98** | **62.07** | **27.16** | 574 | **17.2** |
-| PointPillars | **Gated-FiLM v1 (Monotonic)** | 3 | 77.92 ± 4.05 | 53.25 ± 2.93 | 48.71 ± 2.74 | 68.93 ± 1.10 | 61.34 ± 0.96 | 26.81 | **570** | 20.9 |
-| PointPillars | **PURM-Pillar (v1, peak 56.32)** | 3 | 75.26 ± 4.56 | 51.59 ± 4.11 | 47.62 ± 3.63 | 67.58 ± 1.55 | 60.51 ± 0.72 | 25.62 | 577 | 26.6 |
+| PointPillars | Intensity-Hist [Sensors'24] | 1 | **84.88** | **55.58** | **50.78** | **70.98** | **62.07** | **27.16** | 574 | **17.2** |
+| **PointPillars** | **+ PURM (Ours)** | **3** | 75.19 ± 1.02 | 50.31 ± 1.13 | 46.82 ± 1.61 | 67.23 ± 0.57 | 60.53 ± 0.77 | 25.59 | **574** | 26.2 |
 | **SECOND** | Raw Baseline (`MeanVFE`) | 3 | 85.35 ± 4.43 | 57.36 ± 2.37 | **54.09 ± 1.99** | 70.93 ± 2.06 | 62.45 ± 0.75 | 19.94 | 423 | **23.4** |
-| SECOND | PURM-Voxel v1 (Unbounded+ReLU) | 1 | 83.72 | 54.71 | 50.36 | 72.50 | 62.87 | 18.95 | 397 | 30.3 |
-| **SECOND** | **PURM-Voxel v2 (Bounded+Softplus)** | **3** | **87.41 ± 0.50** | **57.47 ± 0.26** | 53.53 ± 0.33 | **73.01 ± 1.06** | **63.37 ± 0.72** | **20.35** | **382** | 30.5 |
+| **SECOND** | **+ PURM (Ours)** | **3** | **87.41 ± 0.50** | **57.47 ± 0.26** | 53.53 ± 0.33 | **73.01 ± 1.06** | **63.37 ± 0.72** | **20.35** | **382** | 30.5 |
 | **CenterPoint** | Raw Baseline (FP32) | 1 | 87.53 | 63.20 | 60.49 | **78.76** | **69.71** | 27.34 | 457 | **31.1** |
-| **CenterPoint** | **PURM-Voxel v2 (Ours, FP32)** | **1** | **90.37** | **64.57** | **61.52** | 75.71 | 68.24 | **27.77** | **425** | 39.4 |
+| **CenterPoint** | **+ PURM (Ours, FP32)** | **1** | **90.37** | **64.57** | **61.52** | 75.71 | 68.24 | **27.77** | **425** | 39.4 |
 
 ### Zero-Retraining Radiometric Robustness & Gate Dynamics
 
-- **`SECOND + PURM-Voxel v2`** beats SECOND Baseline under **all six** radiometric corruptions (`56.76–57.47%` vs. `55.59–55.83%`, `99.7%` mean retention) and cuts three-seed Car 3D Moderate s.d. **9.1-fold** (`2.37% → 0.26%`).
-- **`CenterPoint + PURM-Voxel v2`** beats CenterPoint Baseline on **5 of 6** corruptions (`64.67–65.03%`).
-- **`RadAug`** (physics-consistent radiometric training augmentation) eliminates 2D brightening collapse on PointPillars, raising `AGC Bright` retention from **53.7% → 101.0%** (`103.0%` mean retention).
+- **`SECOND + PURM`** beats SECOND Baseline under **all six** radiometric corruptions (`56.76–57.47%` vs. `55.59–55.83%`, `99.7%` mean retention) and cuts three-seed Car 3D Moderate s.d. **9.1-fold** (`2.37% → 0.26%`).
+- **`CenterPoint + PURM`** beats CenterPoint Baseline on **5 of 6** corruptions (`64.67–65.03%`) and cuts false positives by **7.0%**.
+- **`PointPillars + PURM`** cuts false positives by **9.9%** (`637 → 574`), tightens Easy AP s.d. **2.5-fold**, and lifts zero-retraining mean retention from **92.1% → 95.9%** without augmentation (**102.8%** with physics-consistent `RadAug`).
 
 ![Monotonic Gate Curves](docs/fig_monotonic_gate_curve.png)
 ![Radiometric Robustness](docs/fig5_radiometric_robustness.png)
@@ -59,7 +57,7 @@ Evaluated on **714 completely unseen validation scans** across 5 held-out routes
 Gated-FiLM/
 ├── pcdet_models/vfe/      # PURM, MonotonicDistanceGate (ReLU/Softplus), Gated-FiLM & external VFE baselines
 ├── physics_preproc/       # GPU/CPU PIR 8-ch observable extractor & strict sequence-disjoint KITTI builders
-├── configs/               # All 16 portable YAML configs (PointPillars, SECOND v1/v2, CenterPoint, Voxel-RCNN)
+├── configs/               # All 17 portable YAML configs (PointPillars, SECOND, CenterPoint, Voxel-RCNN)
 ├── tools/                 # Unified multi-seed trainer (+ RadAug), official KITTI evaluator, robustness & plotting
 ├── scripts/               # OpenPCDet installer & reproducible GPU benchmark scripts
 ├── tests/                 # Standalone unit tests (run without OpenPCDet or GPU)
@@ -122,9 +120,9 @@ python tools/train_unified.py \
     --out_root experiments_p1_seq \
     --epochs 25 --batch_size 8 --lr 0.002 --seed 42
 
-# Train PointPillars with physics-consistent radiometric augmentation (--rad_aug)
+# Train PointPillars + PURM (with optional --rad_aug)
 python tools/train_unified.py \
-    --variant purm_pointpillar_radaug \
+    --variant purm_pointpillar_v2_radaug \
     --data_path data/kitti_seq_disjoint \
     --out_root experiments_p1_seq \
     --epochs 25 --batch_size 16 --lr 0.003 --seed 42 --bf16 --rad_aug

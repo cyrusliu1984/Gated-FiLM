@@ -69,10 +69,7 @@ def run_model_predictions(variant: str, ckpt_path: Path, data_path: Path, device
     from pcdet.models import build_network
 
     cfg_name, lidar_mode = VARIANT_CONFIGS[variant]
-    cfg_path = PROJECT_ROOT / 'configs' / cfg_name
-    if not cfg_path.exists():
-        cfg_path = PROJECT_ROOT / cfg_name
-    cfg_from_yaml_file(str(cfg_path), cfg)
+    cfg_from_yaml_file(str(PROJECT_ROOT / 'configs' / cfg_name), cfg)
     cfg.DATA_CONFIG.DATA_PATH = str(data_path.resolve())
 
     ckpt = torch.load(str(ckpt_path), map_location=device)
@@ -180,27 +177,27 @@ def select_representative_frames(frame_ids, frame_gts, preds_by_model):
         gts = frame_gts[fid]
         if len(gts) < 2:
             continue
-        m_base = match_frame(preds_by_model['baseline'][fid]['boxes'], preds_by_model['baseline'][fid]['scores'], gts)
-        m_gf = match_frame(preds_by_model['gated_film'][fid]['boxes'], preds_by_model['gated_film'][fid]['scores'], gts)
-        m_purm = match_frame(preds_by_model['purm_pointpillar'][fid]['boxes'], preds_by_model['purm_pointpillar'][fid]['scores'], gts)
+        m_base = match_frame(preds_by_model['second_baseline'][fid]['boxes'], preds_by_model['second_baseline'][fid]['scores'], gts)
+        m_gf = match_frame(preds_by_model['second_purm_v2'][fid]['boxes'], preds_by_model['second_purm_v2'][fid]['scores'], gts)
+        m_purm = match_frame(preds_by_model['centerpoint_purm'][fid]['boxes'], preds_by_model['centerpoint_purm'][fid]['scores'], gts)
 
         rescued_near_mid = [
-            g for g in m_purm['matched_gt']
+            g for g in m_gf['matched_gt']
             if g not in m_base['matched_gt'] and 10.0 <= float(np.linalg.norm(gts[g][:2])) <= 35.0
         ]
         rescued_mid_far = [
-            g for g in m_purm['matched_gt']
+            g for g in m_gf['matched_gt']
             if g not in m_base['matched_gt'] and float(np.linalg.norm(gts[g][:2])) >= 28.0
         ]
-        # Prefer frames where PURM rescues AND doesn't add FPs
-        fp_drop = len(m_base['fp']) - len(m_purm['fp'])
-        fp_drop_gf = len(m_base['fp']) - len(m_gf['fp'])
-        tp_gain = len(m_purm['tp']) - len(m_base['tp'])
-        mean_iou_purm = float(np.mean([t['iou'] for t in m_purm['tp']])) if m_purm['tp'] else 0.0
+        # Prefer frames where SECOND+PURM rescues AND doesn't add FPs
+        fp_drop = len(m_base['fp']) - len(m_gf['fp'])
+        fp_drop_gf = len(m_base['fp']) - len(m_purm['fp'])
+        tp_gain = len(m_gf['tp']) - len(m_base['tp'])
+        mean_iou_purm = float(np.mean([t['iou'] for t in m_gf['tp']])) if m_gf['tp'] else 0.0
         mean_iou_base = float(np.mean([t['iou'] for t in m_base['tp']])) if m_base['tp'] else 0.0
 
-        # Boundary / failure candidate: has a far GT (>38m) missed by all or missed by PURM while having real traffic
-        far_missed = [g for g in m_purm['missed_gt'] if float(np.linalg.norm(gts[g][:2])) >= 38.0]
+        # Boundary / failure candidate: has a far GT (>38m) missed by SECOND+PURM while having real traffic
+        far_missed = [g for g in m_gf['missed_gt'] if float(np.linalg.norm(gts[g][:2])) >= 38.0]
 
         stats.append({
             'fid': fid,
@@ -406,9 +403,9 @@ def main():
             split_manifest = {}
 
     models = [
-        ('baseline',         'PointPillars Raw Baseline',      exp_root / f"baseline_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
-        ('gated_film',       'Gated-FiLM v1 (Monotonic)',      exp_root / f"gated_film_r30_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
-        ('purm_pointpillar', 'PURM-Pillar (Ours)',             exp_root / f"purm_pointpillar_r30_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
+        ('second_baseline',  'SECOND Raw Baseline',       exp_root / f"second_baseline_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
+        ('second_purm_v2',   'SECOND + PURM (Ours)',      exp_root / f"second_purm_v2_r30_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
+        ('centerpoint_purm', 'CenterPoint + PURM (Ours)', exp_root / f"centerpoint_purm_r30_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
     ]
 
     preds_by_model = {}
@@ -459,7 +456,7 @@ def main():
         }
 
         for col_idx, (var, col_title, _) in enumerate(models):
-            m_res = entry['m_base'] if var == 'baseline' else (entry['m_gf'] if var == 'gated_film' else entry['m_purm'])
+            m_res = entry['m_base'] if var == 'second_baseline' else (entry['m_gf'] if var == 'second_purm_v2' else entry['m_purm'])
             draw_bev_panel(
                 axes[row_idx, col_idx],
                 pts[:, :2],

@@ -182,159 +182,437 @@ def visio_ortho_arrow(ax, pts, color='#334155', lw=1.35, ls='-', label=None, lx=
 
 
 # ---------------------------------------------------------------------------
-# Fig. 2 (Main Architecture): Visio-Grade PURM Schematic (100% Aligned w/ Revised Paper)
+# Fig. 1 (Main Architecture): Intuitive Visual Visio-Style PURM Diagram
 # ---------------------------------------------------------------------------
+def _draw_mini_lidar_scan(ax, x0, y0, w, h):
+    """Mini icon: LiDAR sensor rays hitting a near car (dense) and far clutter (sparse)."""
+    from matplotlib.patches import Circle, Rectangle, Polygon
+    # Panel frame
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.06',
+        facecolor='#F8FAFC', edgecolor='#CBD5E1', linewidth=0.75, zorder=4,
+    ))
+    # Sensor dot on left
+    sx, sy = x0 + 0.16 * w, y0 + 0.50 * h
+    ax.add_patch(Circle((sx, sy), 0.055 * h, facecolor=PALETTE['blue'], edgecolor='white', lw=0.6, zorder=7))
+    # Faint laser fan rays
+    for dy_frac in [-0.34, -0.17, 0.0, 0.17, 0.34]:
+        ax.plot([sx, x0 + 0.88 * w], [sy, sy + dy_frac * h],
+                color='#CBD5E1', lw=0.55, ls='--', zorder=5)
+    # Near car outline (clean teal box + dense points)
+    cx, cy, cw, ch = x0 + 0.38 * w, y0 + 0.30 * h, 0.25 * w, 0.36 * h
+    ax.add_patch(FancyBboxPatch(
+        (cx, cy), cw, ch, boxstyle='round,pad=0.0,rounding_size=0.03',
+        facecolor='#CCFBF1', edgecolor=PALETTE['teal'], lw=0.9, zorder=6,
+    ))
+    pts_near_x = [cx + 0.03 * w, cx + 0.08 * w, cx + 0.14 * w, cx + 0.20 * w, cx + 0.05 * w, cx + 0.16 * w]
+    pts_near_y = [cy + 0.08 * h, cy + 0.28 * h, cy + 0.10 * h, cy + 0.26 * h, cy + 0.20 * h, cy + 0.18 * h]
+    ax.scatter(pts_near_x, pts_near_y, s=9, color=PALETTE['teal'], zorder=7)
+    # Far noisy clutter specks
+    pts_far_x = [x0 + 0.76 * w, x0 + 0.82 * w, x0 + 0.86 * w, x0 + 0.79 * w]
+    pts_far_y = [y0 + 0.24 * h, y0 + 0.72 * h, y0 + 0.44 * h, y0 + 0.62 * h]
+    ax.scatter(pts_far_x, pts_far_y, s=7, color=PALETTE['ochre'], alpha=0.85, zorder=7)
+    ax.text(cx + cw / 2, y0 + 0.12 * h, 'Near target', ha='center', va='center',
+            fontsize=6.5, color=PALETTE['teal'], fontweight='bold', zorder=7)
+    ax.text(x0 + 0.82 * w, y0 + 0.85 * h, 'Far noise', ha='center', va='center',
+            fontsize=6.3, color=PALETTE['ochre'], zorder=7)
+
+
+def _draw_mini_pillar_voxel(ax, x0, y0, w, h):
+    """Mini icon: 2D Pillar columns (left) + 3D Sparse Voxels (right)."""
+    from matplotlib.patches import Rectangle, Polygon
+    # Left sub-card: 2D Pillars
+    lw_box = w * 0.46
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), lw_box, h, boxstyle='round,pad=0.0,rounding_size=0.06',
+        facecolor='#F8FBFF', edgecolor='#B8D3EE', lw=0.8, zorder=4,
+    ))
+    # Draw 3 vertical pillar bars
+    bar_hs = [0.46, 0.64, 0.52]
+    for i, bh in enumerate(bar_hs):
+        bx = x0 + lw_box * (0.14 + i * 0.26)
+        bw_i = lw_box * 0.18
+        by_i = y0 + h * 0.28
+        ax.add_patch(Rectangle((bx, by_i), bw_i, h * bh * 0.88,
+                               facecolor='#93C5FD', edgecolor=PALETTE['blue'], lw=0.8, zorder=5))
+    ax.text(x0 + lw_box / 2, y0 + h * 0.13, '2D Pillars (PointPillars)',
+            ha='center', va='center', fontsize=7.0, fontweight='bold', color=PALETTE['blue'], zorder=6)
+
+    # Right sub-card: 3D Sparse Voxels
+    rx0 = x0 + w * 0.54
+    ax.add_patch(FancyBboxPatch(
+        (rx0, y0), lw_box, h, boxstyle='round,pad=0.0,rounding_size=0.06',
+        facecolor='#F8FBFF', edgecolor='#B8D3EE', lw=0.8, zorder=4,
+    ))
+    # Draw small 3x3 sparse voxel grid with filled active cells
+    grid_x0 = rx0 + lw_box * 0.24
+    grid_y0 = y0 + h * 0.30
+    cw = lw_box * 0.17
+    ch = h * 0.18
+    active = {(0, 0), (1, 0), (1, 1), (2, 1), (1, 2)}
+    for gx in range(3):
+        for gy in range(3):
+            fc = '#60A5FA' if (gx, gy) in active else '#EFF6FF'
+            ec = PALETTE['blue'] if (gx, gy) in active else '#BFDBFE'
+            ax.add_patch(Rectangle((grid_x0 + gx * cw, grid_y0 + gy * ch), cw, ch,
+                                   facecolor=fc, edgecolor=ec, lw=0.7, zorder=5))
+    ax.text(rx0 + lw_box / 2, y0 + h * 0.13, '3D Voxels (SECOND / CP)',
+            ha='center', va='center', fontsize=7.0, fontweight='bold', color=PALETTE['blue'], zorder=6)
+
+
+def _draw_mini_film_knob(ax, x0, y0, w, h):
+    """Mini visual: Identity bypass + Multiply (Scale) + Add (Shift) FiLM residual node."""
+    from matplotlib.patches import Circle
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.06',
+        facecolor='#F5FDFB', edgecolor='#99D5CE', lw=0.8, zorder=4,
+    ))
+    ym = y0 + h * 0.62
+    # Main horizontal flow line
+    x_in = x0 + 0.06 * w
+    x_mul = x0 + 0.34 * w
+    x_add = x0 + 0.62 * w
+    x_out = x0 + 0.94 * w
+    ax.plot([x_in, x_mul - 0.055 * w], [ym, ym], color=PALETTE['blue'], lw=1.4, zorder=5)
+    ax.plot([x_mul + 0.055 * w, x_add - 0.055 * w], [ym, ym], color=PALETTE['teal'], lw=1.4, zorder=5)
+    visio_ortho_arrow(ax, [(x_add + 0.055 * w, ym), (x_out, ym)], color=PALETTE['teal'], lw=1.4)
+
+    # Circle nodes for Multiply and Add
+    r_c = 0.14 * h
+    for cx, sym, col in [(x_mul, '×', PALETTE['indigo']), (x_add, '+', PALETTE['indigo'])]:
+        ax.add_patch(Circle((cx, ym), r_c, facecolor='white', edgecolor=col, lw=1.25, zorder=6))
+        ax.text(cx, ym, sym, ha='center', va='center', fontsize=9.5, fontweight='bold', color=col, zorder=7)
+        # Clear upward input arrow from Scale/Shift label into circle
+        visio_ortho_arrow(ax, [(cx, y0 + h * 0.24), (cx, ym - r_c - 0.01)], color=col, lw=1.1)
+
+    ax.text(x_mul, y0 + h * 0.12, 'Scale', ha='center', va='center', fontsize=7.0, color=PALETTE['indigo'], fontweight='bold', zorder=6)
+    ax.text(x_add, y0 + h * 0.12, 'Shift', ha='center', va='center', fontsize=7.0, color=PALETTE['indigo'], fontweight='bold', zorder=6)
+    ax.text(x_in + 0.10 * w, ym + 0.22 * h, 'Geometry', ha='center', va='center', fontsize=7.0, color=PALETTE['blue'], fontweight='bold', zorder=6)
+    ax.text(x_out - 0.12 * w, ym + 0.22 * h, 'Tuned', ha='center', va='center', fontsize=7.0, color=PALETTE['teal'], fontweight='bold', zorder=6)
+
+
+def _draw_mini_range_mask(ax, x0, y0, w, h):
+    """Mini icon for Step 1: 2D range grid with clean green target interior and red masked silhouette edge."""
+    from matplotlib.patches import Rectangle
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.05',
+        facecolor='#F8FAFC', edgecolor='#CBD5E1', lw=0.7, zorder=4,
+    ))
+    nx, ny = 8, 4
+    gx0, gy0 = x0 + 0.08 * w, y0 + 0.15 * h
+    cw, ch = (0.84 * w) / nx, (0.70 * h) / ny
+    for i in range(nx):
+        for j in range(ny):
+            if 2 <= i <= 5 and 1 <= j <= 2:
+                fc, ec = '#99F6E4', PALETTE['teal']   # clean surface
+            elif (i in (1, 6) and 1 <= j <= 2) or (2 <= i <= 5 and j in (0, 3)):
+                fc, ec = '#FECACA', PALETTE['red']    # depth-jump edge masked
+            else:
+                fc, ec = '#F1F5F9', '#CBD5E1'         # background
+            ax.add_patch(Rectangle((gx0 + i * cw, gy0 + j * ch), cw * 0.92, ch * 0.90,
+                                   facecolor=fc, edgecolor=ec, lw=0.6, zorder=5))
+
+
+def _draw_mini_reflection_mix(ax, x0, y0, w, h):
+    """Mini icon for Step 2: Diffuse matte body vs Retro-reflective plate split."""
+    from matplotlib.patches import Wedge, Rectangle
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.05',
+        facecolor='#F8FAFC', edgecolor='#CBD5E1', lw=0.7, zorder=4,
+    ))
+    # Left half: Matte diffuse scattering (semi-circle dome)
+    lx, ly = x0 + 0.26 * w, y0 + 0.24 * h
+    ax.plot([lx - 0.16 * w, lx + 0.16 * w], [ly, ly], color=PALETTE['slate'], lw=1.4, zorder=5)
+    ax.add_patch(Wedge((lx, ly), 0.34 * h, 0, 180, facecolor='#CCFBF1', edgecolor=PALETTE['teal'], lw=0.9, zorder=5))
+    ax.text(lx, y0 + 0.80 * h, 'Diffuse', ha='center', va='center', fontsize=6.7, fontweight='bold', color=PALETTE['teal'], zorder=6)
+
+    # Divider "+"
+    ax.text(x0 + 0.50 * w, y0 + 0.48 * h, '+', ha='center', va='center', fontsize=8.5, fontweight='bold', color=PALETTE['subink'], zorder=6)
+
+    # Right half: Retro-reflective sharp return beam (clean parallel in/out rays)
+    rx, ry = x0 + 0.75 * w, y0 + 0.22 * h
+    ax.plot([rx - 0.14 * w, rx + 0.14 * w], [ry, ry], color=PALETTE['ochre'], lw=2.0, zorder=5)
+    visio_ortho_arrow(ax, [(rx - 0.13 * w, ry + 0.44 * h), (rx - 0.02 * w, ry + 0.05 * h)], color=PALETTE['ochre'], lw=1.1)
+    visio_ortho_arrow(ax, [(rx + 0.04 * w, ry + 0.05 * h), (rx - 0.06 * w, ry + 0.46 * h)], color=PALETTE['red'], lw=1.25)
+    ax.text(rx, y0 + 0.82 * h, 'Retro', ha='center', va='center', fontsize=6.8, fontweight='bold', color=PALETTE['red'], zorder=6)
+
+
+def _draw_mini_gate_curve(ax, x0, y0, w, h):
+    """Mini icon for Step 3: Monotonically decreasing distance trust curve (Near=1 -> Far=0)."""
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.05',
+        facecolor='#FFFDF7', edgecolor='#E8C99B', lw=0.7, zorder=4,
+    ))
+    px0, py0 = x0 + 0.10 * w, y0 + 0.16 * h
+    pw, ph = 0.80 * w, 0.66 * h
+    # Axes
+    ax.plot([px0, px0, px0 + pw], [py0 + ph, py0, py0], color=PALETTE['slate'], lw=0.8, zorder=5)
+    # Smooth downward sigmoid curve
+    t = np.linspace(0, 1, 50)
+    g = 1.0 / (1.0 + np.exp(8.0 * (t - 0.48)))
+    xs = px0 + t * pw
+    ys = py0 + 0.05 * ph + 0.82 * ph * g
+    ax.fill_between(xs, py0, ys, color='#FDE68A', alpha=0.45, zorder=5)
+    ax.plot(xs, ys, color=PALETTE['ochre'], lw=1.6, zorder=6)
+    ax.text(px0 + 0.25 * pw, py0 + 0.42 * ph, 'Near: 1', ha='center', va='center',
+            fontsize=6.5, fontweight='bold', color=PALETTE['teal'], zorder=7)
+    ax.text(px0 + 0.78 * pw, py0 + 0.42 * ph, 'Far: 0', ha='center', va='center',
+            fontsize=6.5, fontweight='bold', color=PALETTE['ochre'], zorder=7)
+
+
+def _draw_mini_pool_zero(ax, x0, y0, w, h):
+    """Mini icon for Step 4: Mean + Max pooling feeding a Zero-Initialized MLP."""
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.05',
+        facecolor='#FAF8FF', edgecolor='#C9BBE6', lw=0.7, zorder=4,
+    ))
+    # Two stacked pills on left: Mean & Max
+    bw_p, bh_p = 0.34 * w, 0.30 * h
+    ax.add_patch(FancyBboxPatch((x0 + 0.06 * w, y0 + 0.56 * h), bw_p, bh_p,
+                                boxstyle='round,pad=0.0,rounding_size=0.04',
+                                facecolor='#EDE9FE', edgecolor=PALETTE['indigo'], lw=0.8, zorder=5))
+    ax.text(x0 + 0.23 * w, y0 + 0.71 * h, 'Mean', ha='center', va='center',
+            fontsize=6.7, fontweight='bold', color=PALETTE['indigo'], zorder=6)
+
+    ax.add_patch(FancyBboxPatch((x0 + 0.06 * w, y0 + 0.14 * h), bw_p, bh_p,
+                                boxstyle='round,pad=0.0,rounding_size=0.04',
+                                facecolor='#EDE9FE', edgecolor=PALETTE['indigo'], lw=0.8, zorder=5))
+    ax.text(x0 + 0.23 * w, y0 + 0.29 * h, 'Max', ha='center', va='center',
+            fontsize=6.7, fontweight='bold', color=PALETTE['indigo'], zorder=6)
+
+    # Right pill: Zero-Init MLP
+    ax.add_patch(FancyBboxPatch((x0 + 0.54 * w, y0 + 0.22 * h), 0.40 * w, 0.56 * h,
+                                boxstyle='round,pad=0.0,rounding_size=0.05',
+                                facecolor=PALETTE['indigo'], edgecolor=PALETTE['indigo'], lw=0.8, zorder=5))
+    ax.text(x0 + 0.74 * w, y0 + 0.50 * h, 'Zero-Init\nMLP', ha='center', va='center',
+            fontsize=6.7, fontweight='bold', color='white', linespacing=1.15, zorder=6)
+
+    # Connecting arrows
+    visio_ortho_arrow(ax, [(x0 + 0.40 * w, y0 + 0.71 * h), (x0 + 0.54 * w, y0 + 0.58 * h)], color=PALETTE['indigo'], lw=1.0)
+    visio_ortho_arrow(ax, [(x0 + 0.40 * w, y0 + 0.29 * h), (x0 + 0.54 * w, y0 + 0.42 * h)], color=PALETTE['indigo'], lw=1.0)
+
+
+def _draw_mini_bev_output(ax, x0, y0, w, h):
+    """Mini icon for Output: BEV detected car (green/teal rotated box) + muted clutter."""
+    from matplotlib.patches import Polygon
+    ax.add_patch(FancyBboxPatch(
+        (x0, y0), w, h, boxstyle='round,pad=0.0,rounding_size=0.06',
+        facecolor='#F8FAFC', edgecolor='#CBD5E1', lw=0.75, zorder=4,
+    ))
+    # Rotated 3D/BEV box for detected car
+    car_poly = Polygon([
+        (x0 + 0.16 * w, y0 + 0.34 * h),
+        (x0 + 0.54 * w, y0 + 0.24 * h),
+        (x0 + 0.60 * w, y0 + 0.58 * h),
+        (x0 + 0.22 * w, y0 + 0.68 * h),
+    ], closed=True, facecolor='#CCFBF1', edgecolor=PALETTE['teal'], lw=1.35, zorder=6)
+    ax.add_patch(car_poly)
+    ax.text(x0 + 0.38 * w, y0 + 0.46 * h, 'Car', ha='center', va='center',
+            fontsize=6.8, fontweight='bold', color=PALETTE['teal'], zorder=7)
+    # Suppressed clutter X on right
+    cx, cy = x0 + 0.80 * w, y0 + 0.56 * h
+    ax.plot([cx - 0.06 * w, cx + 0.06 * w], [cy - 0.10 * h, cy + 0.10 * h], color=PALETTE['red'], lw=1.3, zorder=7)
+    ax.plot([cx - 0.06 * w, cx + 0.06 * w], [cy + 0.10 * h, cy - 0.10 * h], color=PALETTE['red'], lw=1.3, zorder=7)
+    ax.text(x0 + 0.78 * w, y0 + 0.25 * h, 'FP cut', ha='center', va='center',
+            fontsize=6.5, fontweight='bold', color=PALETTE['red'], zorder=7)
+
+
 def plot_purm_architecture_vector(out_dir: Path):
-    """Clean Visio-style orthogonal block diagram for PURM (PointPillars, SECOND, CenterPoint)."""
-    fig, ax = plt.subplots(figsize=(13.8, 5.5), dpi=300)
+    """Visual, low-formula, Microsoft Visio-compatible schematic of the PURM encoder."""
+    fig, ax = plt.subplots(figsize=(13.8, 6.2), dpi=300)
     ax.set_xlim(0.0, 14.55)
-    ax.set_ylim(0.0, 5.75)
+    ax.set_ylim(0.0, 6.50)
     ax.axis('off')
 
-    # --- Container 1: Base Geometric Stream (Top) ---
+    # --- Container 1: Top Geometry Highway ---
     bg_top = FancyBboxPatch(
-        (2.35, 3.22), 9.25, 2.32,
+        (2.35, 3.68), 9.30, 2.60,
         boxstyle='round,pad=0.0,rounding_size=0.14',
         facecolor=PALETTE['blue_bg'], edgecolor='#93B7DC',
-        linewidth=1.1, linestyle='--', zorder=1,
+        linewidth=1.15, linestyle='--', zorder=1,
     )
     ax.add_patch(bg_top)
     ax.text(
-        2.55, 5.33, 'Base Geometric Stream (Immutable Coordinates; Exact Baseline Equivalence at t = 0)',
-        ha='left', va='center', fontsize=8.4, fontweight='bold', color=PALETTE['blue'],
-        bbox=dict(boxstyle='round,pad=0.20', facecolor=PALETTE['blue_pill'], edgecolor='#93B7DC', lw=0.7),
+        2.55, 6.06, 'Geometry Main Path  (Raw 3D Coordinates Stay Untouched; Exact Baseline at Training Start)',
+        ha='left', va='center', fontsize=8.6, fontweight='bold', color=PALETTE['blue'],
+        bbox=dict(boxstyle='round,pad=0.22', facecolor=PALETTE['blue_pill'], edgecolor='#93B7DC', lw=0.75),
         zorder=4,
     )
 
-    # --- Container 2: PURM Radiometric-Uncertainty Stream (Bottom) ---
+    # --- Container 2: Bottom Physics & Reliability Side-Branch ---
     bg_bot = FancyBboxPatch(
-        (2.35, 0.22), 9.25, 2.52,
+        (2.35, 0.20), 9.30, 3.00,
         boxstyle='round,pad=0.0,rounding_size=0.14',
         facecolor=PALETTE['teal_bg'], edgecolor='#7CC5BE',
-        linewidth=1.1, linestyle='--', zorder=1,
+        linewidth=1.15, linestyle='--', zorder=1,
     )
     ax.add_patch(bg_bot)
     ax.text(
-        2.55, 0.43, 'PURM Stream: Differentiable Mixture Calibration + First-Order Error-Propagation Uncertainty Gating',
-        ha='left', va='center', fontsize=8.4, fontweight='bold', color=PALETTE['teal'],
-        bbox=dict(boxstyle='round,pad=0.20', facecolor=PALETTE['teal_pill'], edgecolor='#7CC5BE', lw=0.7),
+        2.55, 0.42, 'PURM Side-Branch  (Calibrate Intensity  →  Gate Far/Noisy Clutter  →  Safe Residual Tuning)',
+        ha='left', va='center', fontsize=8.3, fontweight='bold', color=PALETTE['teal'],
+        bbox=dict(boxstyle='round,pad=0.22', facecolor=PALETTE['teal_pill'], edgecolor='#7CC5BE', lw=0.75),
         zorder=4,
     )
 
-    # --- Left Input Node ---
-    visio_box(
-        ax, 0.15, 2.18, 1.65, 1.55,
-        'Raw LiDAR Scan',
-        '$\\mathbf{P} \\in \\mathbb{R}^{N \\times 4}$\n$[x, y, z, I_{\\mathrm{raw}}]$\n(Velodyne HDL-64E)',
-        fc='#FFFFFF', ec=PALETTE['slate'], header_fc='#E2E8F0', title_color=PALETTE['ink'],
-        title_fs=8.6, body_fs=7.6,
-    )
+    # --- Left Input Card ---
+    ax.add_patch(FancyBboxPatch(
+        (0.15 + 0.045, 2.25 - 0.045), 1.72, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (0.15, 2.25), 1.72, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#FFFFFF', edgecolor=PALETTE['slate'], lw=1.25, zorder=3,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (0.15, 3.98), 1.72, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor=PALETTE['slate'], lw=1.05, zorder=4,
+    ))
+    ax.text(1.01, 4.19, 'Raw LiDAR Scan', ha='center', va='center',
+            fontsize=8.6, fontweight='bold', color=PALETTE['ink'], zorder=5)
+    _draw_mini_lidar_scan(ax, 0.25, 2.95, 1.52, 0.92)
+    ax.text(1.01, 2.60, '3D points (x, y, z)\n+ raw intensity I',
+            ha='center', va='center', fontsize=7.6, color=PALETTE['ink'], linespacing=1.28, zorder=5)
 
-    # --- Top Row Blocks (strictly aligned with bottom grid) ---
-    visio_box(
-        ax, 2.55, 3.45, 4.15, 1.60,
-        'Standard Geometric Encoder',
-        'Pillar path (PointPillars): PFN $\\rightarrow \\mathbf{h}_{\\mathrm{base}} \\in \\mathbb{R}^{64}$\n'
-        'Voxel path (SECOND / CenterPoint): MeanVFE $[\\bar{x}, \\bar{y}, \\bar{z}, \\bar{I}]$',
-        fc='#FFFFFF', ec=PALETTE['blue'], header_fc=PALETTE['blue_pill'], title_color=PALETTE['blue'],
-        title_fs=8.8, body_fs=7.7,
-    )
-    visio_box(
-        ax, 7.15, 3.45, 4.25, 1.60,
-        'Zero-Initialized FiLM Residual Modulation',
-        'Pillar: $\\mathbf{h} = \\mathbf{h}_{\\mathrm{base}} \\odot (1 + \\tanh \\gamma) + \\beta$\n'
-        'Voxel v2: $\\tilde{I} = \\bar{I}(1 + 0.5\\tanh\\gamma_I) + 0.25\\tanh\\beta_I$\n'
-        'Compact residual: $\\mathbf{e} = 0.5\\tanh(\\tilde{\\mathbf{e}}) \\in \\mathbb{R}^2$',
-        fc='#FFFFFF', ec=PALETTE['teal'], header_fc=PALETTE['teal_pill'], title_color=PALETTE['teal'],
-        title_fs=8.8, body_fs=7.5,
-    )
+    # --- Top Row Card A: Standard Backbone Encoder ---
+    ax.add_patch(FancyBboxPatch(
+        (2.55 + 0.045, 3.88 - 0.045), 4.20, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (2.55, 3.88), 4.20, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#FFFFFF', edgecolor=PALETTE['blue'], lw=1.25, zorder=3,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (2.55, 5.38), 4.20, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor=PALETTE['blue_pill'], edgecolor=PALETTE['blue'], lw=1.05, zorder=4,
+    ))
+    ax.text(4.65, 5.59, 'Standard Backbone Encoder', ha='center', va='center',
+            fontsize=8.8, fontweight='bold', color=PALETTE['blue'], zorder=5)
+    _draw_mini_pillar_voxel(ax, 2.70, 4.28, 3.90, 0.98)
+    ax.text(4.65, 4.07, 'Baseline pillar or voxel features (3D geometry untouched)',
+            ha='center', va='center', fontsize=7.2, color=PALETTE['subink'], zorder=5)
 
-    # --- Bottom Row Blocks (4 equal-width Visio blocks, exact same y=0.76, h=1.78, w=2.02, gap=0.25) ---
-    bw, bh, by, gap = 2.02, 1.76, 0.76, 0.25
+    # --- Top Row Card B: Gentle Residual Modulation (FiLM) ---
+    ax.add_patch(FancyBboxPatch(
+        (7.20 + 0.045, 3.88 - 0.045), 4.25, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (7.20, 3.88), 4.25, 1.92, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#FFFFFF', edgecolor=PALETTE['teal'], lw=1.25, zorder=3,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (7.20, 5.38), 4.25, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor=PALETTE['teal_pill'], edgecolor=PALETTE['teal'], lw=1.05, zorder=4,
+    ))
+    ax.text(9.325, 5.59, 'Zero-Init Residual Tuning (FiLM)', ha='center', va='center',
+            fontsize=8.8, fontweight='bold', color=PALETTE['teal'], zorder=5)
+    _draw_mini_film_knob(ax, 7.36, 4.28, 3.93, 0.98)
+    ax.text(9.325, 4.07, 'Pillar: bounded 64D FiLM  |  Voxel: bounded I + 2 cues',
+            ha='center', va='center', fontsize=6.9, fontweight='bold', color=PALETTE['ink'], zorder=5)
+
+    # --- Bottom Row: 4 Equal-Width Visual Step Cards ---
+    bw, bh, by, gap = 2.04, 2.24, 0.76, 0.246
     bx = [2.55 + i * (bw + gap) for i in range(4)]
 
-    visio_box(
-        ax, bx[0], by, bw, bh,
-        '1. Range Observables',
-        '$64 \\times 1024$ GPU Proj.\n(2.01 ms on A6000)\nEq. (4) Discontinuity Mask\nOutputs: $c_i, v_i, \\Delta\\rho_i$',
-        fc='#FFFFFF', ec=PALETTE['teal'], header_fc=PALETTE['teal_pill'], title_color=PALETTE['teal'],
-        title_fs=8.2, body_fs=7.3,
-    )
-    visio_box(
-        ax, bx[1], by, bw, bh,
-        '2. Mixture Calibration',
-        'Learnable $\\alpha_\\phi, \\kappa_\\phi$\nZero-Init AGC $\\Delta\\psi_{\\mathrm{agc}}$\nRetro Gate $\\pi_{\\mathrm{retro}}$ (Eq. 2)\nEqs. (5)–(7) $\\rightarrow \\hat{\\rho}_{\\phi,i}$',
-        fc='#FFFFFF', ec=PALETTE['teal'], header_fc=PALETTE['teal_pill'], title_color=PALETTE['teal'],
-        title_fs=8.2, body_fs=7.3,
-    )
-    visio_box(
-        ax, bx[2], by, bw, bh,
-        '3. Uncertainty Gate',
-        'Eq. (8) Monotonic $g_{\\mathrm{mono}}(R)$\nSoftplus (v2) / ReLU (v1)\nEq. (3) Variance Proxies\nEq. (9) $\\mathbf{g}_i = \\mathbf{g}_{\\mathrm{mono}} \\odot \\mathbf{g}_{\\mathrm{unc}}$',
-        fc='#FFFFFF', ec=PALETTE['ochre'], header_fc=PALETTE['ochre_bg'], title_color=PALETTE['ochre'],
-        title_fs=8.2, body_fs=7.3,
-    )
-    visio_box(
-        ax, bx[3], by, bw, bh,
-        '4. Dual-Stat FiLM Head',
-        'Gated $\\tilde{\\mathbf{f}}_{\\mathrm{phys},i} = \\mathbf{f}_{\\mathrm{phys},i} \\odot \\mathbf{g}_i$\nPool: [Mean, Max] $\\rightarrow \\mathbb{R}^8$\nZero-Init MLP ($\\mathbf{W}=0, \\mathbf{b}=0$)\nOutputs: $\\gamma, \\beta, \\tilde{\\mathbf{e}}$',
-        fc='#FFFFFF', ec=PALETTE['indigo'], header_fc=PALETTE['indigo_bg'], title_color=PALETTE['indigo'],
-        title_fs=7.7, body_fs=7.3,
-    )
+    cards = [
+        (bx[0], '1. Edge-Clean View', PALETTE['teal'], PALETTE['teal_pill'],
+         _draw_mini_range_mask,
+         'Project to 2D range grid\nMask depth-jump edges\n(2.01 ms on GPU)'),
+        (bx[1], '2. Smart Calibration', PALETTE['teal'], PALETTE['teal_pill'],
+         _draw_mini_reflection_mix,
+         'Learn range & angle laws\nCompensate sensor AGC\nSplit diffuse vs. retro'),
+        (bx[2], '3. Reliability Gate', PALETTE['ochre'], PALETTE['ochre_bg'],
+         _draw_mini_gate_curve,
+         'Smooth Softplus decay\nMonotonic over range R\nMute far & noisy points'),
+        (bx[3], '4. Safe Tuning Head', PALETTE['indigo'], PALETTE['indigo_bg'],
+         _draw_mini_pool_zero,
+         'Mean + Max pooling\nKeep sharp bright cues\nStart at 0 (safe init)'),
+    ]
 
-    # --- Right Output Node ---
-    visio_box(
-        ax, 12.15, 2.18, 2.22, 1.55,
-        '3D Detectors & Heads',
-        'PointPillars (2D Pillar)\nSECOND (Sparse 3D)\nCenterPoint (Anchor-Free)',
-        fc='#FFFFFF', ec=PALETTE['slate'], header_fc='#E2E8F0', title_color=PALETTE['ink'],
-        title_fs=8.2, body_fs=7.6,
-    )
+    for cx, title, ec, hfc, draw_icon, desc in cards:
+        ax.add_patch(FancyBboxPatch(
+            (cx + 0.04, by - 0.04), bw, bh, boxstyle='round,pad=0.0,rounding_size=0.10',
+            facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
+        ))
+        ax.add_patch(FancyBboxPatch(
+            (cx, by), bw, bh, boxstyle='round,pad=0.0,rounding_size=0.10',
+            facecolor='#FFFFFF', edgecolor=ec, lw=1.25, zorder=3,
+        ))
+        ax.add_patch(FancyBboxPatch(
+            (cx, by + bh - 0.40), bw, 0.40, boxstyle='round,pad=0.0,rounding_size=0.10',
+            facecolor=hfc, edgecolor=ec, lw=1.0, zorder=4,
+        ))
+        ax.text(cx + bw / 2, by + bh - 0.20, title, ha='center', va='center',
+                fontsize=8.2, fontweight='bold', color=ec, zorder=5)
+        draw_icon(ax, cx + 0.12, by + 0.90, bw - 0.24, 0.84)
+        ax.text(cx + bw / 2, by + 0.45, desc, ha='center', va='center',
+                fontsize=7.3, color=PALETTE['ink'], linespacing=1.30, zorder=5)
+
+    # --- Right Output Card ---
+    ax.add_patch(FancyBboxPatch(
+        (12.22 + 0.045, 2.25 - 0.045), 2.18, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor='none', alpha=0.55, zorder=2,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (12.22, 2.25), 2.18, 2.15, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#FFFFFF', edgecolor=PALETTE['slate'], lw=1.25, zorder=3,
+    ))
+    ax.add_patch(FancyBboxPatch(
+        (12.22, 3.98), 2.18, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
+        facecolor='#E2E8F0', edgecolor=PALETTE['slate'], lw=1.05, zorder=4,
+    ))
+    ax.text(13.31, 4.19, '3D Object Detection', ha='center', va='center',
+            fontsize=8.6, fontweight='bold', color=PALETTE['ink'], zorder=5)
+    _draw_mini_bev_output(ax, 12.34, 2.95, 1.94, 0.92)
+    ax.text(13.31, 2.58, 'Works with PointPillars,\nSECOND & CenterPoint',
+            ha='center', va='center', fontsize=7.4, color=PALETTE['ink'], linespacing=1.28, zorder=5)
 
     # --- Crisp 90-Degree Orthogonal Visio Connectors ---
-    # Split bus from Input (x=1.80 -> trunk x=2.08 -> top y=4.25 & bottom y=1.64)
-    visio_ortho_arrow(ax, [(1.80, 2.95), (2.08, 2.95), (2.08, 4.25), (2.55, 4.25)], color=PALETTE['blue'])
-    visio_ortho_arrow(ax, [(1.80, 2.95), (2.08, 2.95), (2.08, 1.64), (bx[0], 1.64)], color=PALETTE['teal'])
+    # Split bus from Input
+    visio_ortho_arrow(ax, [(1.87, 3.32), (2.12, 3.32), (2.12, 4.84), (2.55, 4.84)], color=PALETTE['blue'])
+    visio_ortho_arrow(ax, [(1.87, 3.32), (2.12, 3.32), (2.12, 1.88), (bx[0], 1.88)], color=PALETTE['teal'])
 
     # Top horizontal connector
-    visio_ortho_arrow(ax, [(6.70, 4.25), (7.15, 4.25)], color=PALETTE['blue'])
+    visio_ortho_arrow(ax, [(6.75, 4.84), (7.20, 4.84)], color=PALETTE['blue'])
 
     # Bottom horizontal chain
-    visio_ortho_arrow(ax, [(bx[0] + bw, 1.64), (bx[1], 1.64)], color=PALETTE['teal'])
-    visio_ortho_arrow(ax, [(bx[1] + bw, 1.64), (bx[2], 1.64)], color=PALETTE['teal'])
-    visio_ortho_arrow(ax, [(bx[2] + bw, 1.64), (bx[3], 1.64)], color=PALETTE['ochre'])
+    visio_ortho_arrow(ax, [(bx[0] + bw, 1.88), (bx[1], 1.88)], color=PALETTE['teal'])
+    visio_ortho_arrow(ax, [(bx[1] + bw, 1.88), (bx[2], 1.88)], color=PALETTE['teal'])
+    visio_ortho_arrow(ax, [(bx[2] + bw, 1.88), (bx[3], 1.88)], color=PALETTE['ochre'])
 
     # Vertical FiLM conditioning arrow straight up into Top-Right Modulation block
     mid_x3 = bx[3] + bw / 2
     visio_ortho_arrow(
-        ax, [(mid_x3, by + bh), (mid_x3, 3.45)],
-        color=PALETTE['indigo'], label='$\\gamma, \\beta, \\tilde{\\mathbf{e}}$',
-        lx=mid_x3 + 0.42, ly=2.99,
+        ax, [(mid_x3, by + bh), (mid_x3, 3.88)],
+        color=PALETTE['indigo'], label='Scale & Shift',
+        lx=mid_x3 + 0.62, ly=3.44,
     )
 
-    # Top-Right Modulation -> Right Detector Output (90-degree elbow)
+    # Top-Right Modulation -> Right Detector Output
     visio_ortho_arrow(
-        ax, [(11.40, 4.25), (11.82, 4.25), (11.82, 2.95), (12.15, 2.95)],
-        color=PALETTE['teal'], label='$\\mathbf{h}_{\\mathrm{final}}$',
-        lx=11.82, ly=4.50,
+        ax, [(11.45, 4.84), (11.88, 4.84), (11.88, 3.32), (12.22, 3.32)],
+        color=PALETTE['teal'], label='Refined\nFeatures',
+        lx=11.88, ly=5.28,
     )
 
     save_all_formats(fig, out_dir, 'fig2_purm_architecture')
 
 
 # ---------------------------------------------------------------------------
-# Fig. 3: Precision-Recall & F1 Threshold Sweep (Unified Visio/Journal Style)
+# Fig. 2: Precision-Recall & F1 Threshold Sweep (Unified PURM Across Backbones)
 # ---------------------------------------------------------------------------
 def plot_authentic_pr_and_f1(eval_data: dict, diag_key: str, out_dir: Path):
     style_map = [
-        ('baseline',         'Raw Baseline',               PALETTE['slate'], '-.', 'o'),
-        ('direct_pir',       'Direct PIR (Eq. 4)',         PALETTE['red'],   '--', 's'),
-        ('intensity_hist',   'Intensity-Hist (Sensors\'24)', PALETTE['ochre'], ':',  '^'),
-        ('gated_film',       'Gated-FiLM v1 (Ours)',       PALETTE['blue'],  '-',  'D'),
-        ('purm_pointpillar', 'PURM-Pillar (Ours)',         PALETTE['teal'],  '-',  '*'),
+        ('baseline',            'PointPillars Baseline',        PALETTE['slate'],  '--', 'o'),
+        ('direct_pir',          'PointPillars + Direct PIR',    PALETTE['red'],    ':',  's'),
+        ('intensity_hist',      'PointPillars + Intensity-Hist',PALETTE['ochre'],  '-.', '^'),
+        ('purm_pointpillar_v2', 'PointPillars + PURM (Ours)',   PALETTE['blue'],   '-',  'D'),
+        ('second_baseline',     'SECOND Baseline',              PALETTE['indigo'], '--', 's'),
+        ('second_purm_v2',      'SECOND + PURM (Ours)',         PALETTE['teal'],   '-',  '*'),
     ]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.1), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.2), dpi=300)
     plt.subplots_adjust(wspace=0.25)
 
     for key, label, color, ls, marker in style_map:
@@ -344,17 +622,17 @@ def plot_authentic_pr_and_f1(eval_data: dict, diag_key: str, out_dir: Path):
         rec = np.array(d['pr_curve']['recall_pct'])
         prec = np.array(d['pr_curve']['precision_pct'])
         ap = d['rotated_bev_ap_r40']
-        is_hero = key in {'gated_film', 'purm_pointpillar'}
+        is_hero = key in {'purm_pointpillar_v2', 'second_purm_v2'}
 
-        ax1.plot(rec, prec, color=color, linestyle=ls, linewidth=2.1 if is_hero else 1.5,
+        ax1.plot(rec, prec, color=color, linestyle=ls, linewidth=2.2 if is_hero else 1.5,
                  label=f'{label} (AP {ap:.2f}%)', zorder=4 if is_hero else 3)
         ax1.scatter([d['recall']], [d['precision']], color=color, marker=marker,
-                    s=95 if marker == '*' else 52, edgecolor='white', linewidth=0.9, zorder=6)
+                    s=95 if marker == '*' else 50, edgecolor='white', linewidth=0.9, zorder=6)
 
         th = np.array(d['threshold_sweep']['thresholds'])
         f1 = np.array(d['threshold_sweep']['f1_pct'])
         peak_f1 = float(np.max(f1))
-        ax2.plot(th, f1, color=color, linestyle=ls, linewidth=2.1 if is_hero else 1.5,
+        ax2.plot(th, f1, color=color, linestyle=ls, linewidth=2.2 if is_hero else 1.5,
                  label=f'{label} (Peak {peak_f1:.2f}%)', zorder=4 if is_hero else 3)
 
     add_panel_label(ax1, 'a', dx=-0.12, dy=1.03)
@@ -364,7 +642,7 @@ def plot_authentic_pr_and_f1(eval_data: dict, diag_key: str, out_dir: Path):
     ax1.set_xlim(0, 70)
     ax1.set_ylim(25, 103)
     ax1.grid(True, color=PALETTE['grid'], linewidth=0.6)
-    ax1.legend(loc='lower left', fontsize=7.6)
+    ax1.legend(loc='lower left', fontsize=7.3)
 
     add_panel_label(ax2, 'b', dx=-0.12, dy=1.03)
     ax2.axvline(0.40, color='#64748B', linestyle=':', linewidth=1.2, label='Operating threshold (0.40)')
@@ -374,24 +652,34 @@ def plot_authentic_pr_and_f1(eval_data: dict, diag_key: str, out_dir: Path):
     ax2.set_xlim(0.10, 0.90)
     ax2.set_ylim(15, 70)
     ax2.grid(True, color=PALETTE['grid'], linewidth=0.6)
-    ax2.legend(loc='lower left', fontsize=7.6)
+    ax2.legend(loc='lower left', fontsize=7.3)
 
     save_all_formats(fig, out_dir, 'fig3_pr_frontier_comparison')
 
 
 # ---------------------------------------------------------------------------
-# Fig. 4: Distance-Stratified Recall & False Positive Suppression
+# Fig. 3: Cross-Backbone Distance-Stratified Recall & False-Positive Suppression
 # ---------------------------------------------------------------------------
-def plot_distance_and_fp(eval_data: dict, diag_key: str, out_dir: Path):
+def plot_distance_and_fp(eval_data: dict, diag_key: str, out_dir: Path, all_seeds_root: Path = None):
+    """Compare Raw Baseline vs. unified PURM across all 3 backbones (3-seed mean where available)."""
+    def avg_metric(variant: str, field: str):
+        vals = []
+        if all_seeds_root and all_seeds_root.exists():
+            for sd in sorted(all_seeds_root.glob('seed*')):
+                p = sd / f'{variant}.json'
+                if p.exists():
+                    vals.append(json.loads(p.read_text())[diag_key][field])
+        if not vals and variant in eval_data:
+            vals.append(eval_data[variant][diag_key][field])
+        return float(np.mean(vals)) if vals else 0.0
+
     order = [
-        ('baseline',         'Raw\nBaseline',      'Raw Baseline'),
-        ('direct_pir',       'Direct\nPIR',        'Direct PIR'),
-        ('bounded_pir',      'Bounded\nPIR',       'Bounded PIR'),
-        ('fusion6',          'Early\nFusion-6',    'Early Fusion-6'),
-        ('se_fusion',        'SE-\nFusion',        'SE-Fusion'),
-        ('intensity_hist',   'Intensity-\nHist',   'Intensity-Hist'),
-        ('gated_film',       'Gated-\nFiLM v1',    'Gated-FiLM v1'),
-        ('purm_pointpillar', 'PURM-\nPillar',      'PURM-Pillar'),
+        ('baseline',             'PointPillars\nBaseline',  'PointPillars Baseline'),
+        ('purm_pointpillar_v2',  'PointPillars\n+ PURM',    'PointPillars + PURM (Ours)'),
+        ('second_baseline',      'SECOND\nBaseline',        'SECOND Baseline'),
+        ('second_purm_v2',       'SECOND\n+ PURM',          'SECOND + PURM (Ours)'),
+        ('centerpoint_baseline', 'CenterPoint\nBaseline',   'CenterPoint Baseline'),
+        ('centerpoint_purm',     'CenterPoint\n+ PURM',     'CenterPoint + PURM (Ours)'),
     ]
     present = [(k, xl, yl) for k, xl, yl in order if k in eval_data]
     if not present:
@@ -399,13 +687,13 @@ def plot_distance_and_fp(eval_data: dict, diag_key: str, out_dir: Path):
 
     x_labels = [xl for _, xl, _ in present]
     y_labels = [yl for _, _, yl in present]
-    near_r = [eval_data[k][diag_key]['near_recall_0_20m'] for k, _, _ in present]
-    far_r = [eval_data[k][diag_key]['far_recall_gt_40m'] for k, _, _ in present]
-    all_r = [eval_data[k][diag_key]['recall'] for k, _, _ in present]
-    fps = [eval_data[k][diag_key]['fp'] for k, _, _ in present]
+    near_r = [avg_metric(k, 'near_recall_0_20m') for k, _, _ in present]
+    far_r = [avg_metric(k, 'far_recall_gt_40m') for k, _, _ in present]
+    all_r = [avg_metric(k, 'recall') for k, _, _ in present]
+    fps = [int(round(avg_metric(k, 'fp'))) for k, _, _ in present]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 4.3), dpi=300, gridspec_kw={'width_ratios': [1.22, 1.0]})
-    plt.subplots_adjust(wspace=0.30)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.6, 4.25), dpi=300, gridspec_kw={'width_ratios': [1.22, 1.0]})
+    plt.subplots_adjust(wspace=0.45)
 
     x = np.arange(len(present))
     w = 0.25
@@ -417,37 +705,49 @@ def plot_distance_and_fp(eval_data: dict, diag_key: str, out_dir: Path):
         for rect in bars:
             h = rect.get_height()
             ax1.text(rect.get_x() + rect.get_width() / 2, h + 1.3, f'{h:.1f}',
-                     ha='center', va='bottom', fontsize=6.6, color=PALETTE['ink'], rotation=90)
+                     ha='center', va='bottom', fontsize=6.8, color=PALETTE['ink'], rotation=90)
+
+    # Subtle vertical dividers between backbone families
+    for sep_x in (1.5, 3.5):
+        if sep_x < len(present) - 0.5:
+            ax1.axvline(sep_x, color='#CBD5E1', linestyle='--', linewidth=0.9, zorder=1)
 
     add_panel_label(ax1, 'a', dx=-0.10, dy=1.08)
     ax1.set_xticks(x)
-    ax1.set_xticklabels(x_labels, fontsize=7.5)
+    ax1.set_xticklabels(x_labels, fontsize=7.8)
     ax1.set_ylabel('Rotated-BEV Recall at IoU = 0.70 (%)')
-    ax1.set_title('Distance-Stratified Vehicle Recall', fontweight='bold', pad=24)
-    ax1.set_ylim(0, 106)
+    ax1.set_title('Cross-Backbone Distance-Stratified Recall', fontweight='bold', pad=24)
+    ax1.set_ylim(0, 108)
     ax1.grid(axis='y', color=PALETTE['grid'], linewidth=0.6)
     ax1.set_axisbelow(True)
     ax1.legend(loc='upper center', bbox_to_anchor=(0.5, 1.11), ncol=3, fontsize=7.8)
 
     y = np.arange(len(present))
     bar_colors = [
-        PALETTE['teal'] if k == 'purm_pointpillar'
-        else (PALETTE['blue'] if k == 'gated_film'
-              else (PALETTE['red'] if k in {'direct_pir', 'bounded_pir'}
-                    else (PALETTE['ochre'] if k in {'se_fusion', 'intensity_hist'} else PALETTE['slate'])))
+        PALETTE['teal'] if 'purm' in k else PALETTE['slate']
         for k, _, _ in present
     ]
-    ax2.barh(y, fps, height=0.58, color=bar_colors, alpha=0.88, edgecolor='white', lw=0.5)
-    for yi, fp_val in zip(y, fps):
-        ax2.text(fp_val + 8, yi, str(fp_val), va='center', ha='left', fontsize=8.0, fontweight='bold', color=PALETTE['ink'])
+    ax2.barh(y, fps, height=0.56, color=bar_colors, alpha=0.90, edgecolor='white', lw=0.5)
+    for i, (yi, fp_val) in enumerate(zip(y, fps)):
+        tag = str(fp_val)
+        if i % 2 == 1 and fps[i - 1] > 0:
+            pct = (fp_val - fps[i - 1]) / fps[i - 1] * 100.0
+            tag = f'{fp_val} ({pct:+.1f}%)'
+        ax2.text(fp_val + 8, yi, tag, va='center', ha='left', fontsize=7.8,
+                 fontweight='bold' if i % 2 == 1 else 'normal',
+                 color=PALETTE['teal'] if i % 2 == 1 else PALETTE['ink'])
 
-    add_panel_label(ax2, 'b', dx=-0.22, dy=1.08)
+    for sep_y in (1.5, 3.5):
+        if sep_y < len(present) - 0.5:
+            ax2.axhline(sep_y, color='#CBD5E1', linestyle='--', linewidth=0.9, zorder=1)
+
+    add_panel_label(ax2, 'b', dx=-0.38, dy=1.08)
     ax2.set_yticks(y)
-    ax2.set_yticklabels(y_labels, fontsize=8.0)
+    ax2.set_yticklabels(y_labels, fontsize=7.9)
     ax2.invert_yaxis()
     ax2.set_xlabel('Total False Positives (score $\\geq 0.40$)')
-    ax2.set_title('False-Positive Suppression (Seed 42)', fontweight='bold', pad=24)
-    ax2.set_xlim(0, max(fps) * 1.16)
+    ax2.set_title('Consistent False-Positive Reduction', fontweight='bold', pad=24)
+    ax2.set_xlim(0, max(fps) * 1.32)
     ax2.grid(axis='x', color=PALETTE['grid'], linewidth=0.6)
     ax2.set_axisbelow(True)
 
@@ -455,19 +755,19 @@ def plot_distance_and_fp(eval_data: dict, diag_key: str, out_dir: Path):
 
 
 # ---------------------------------------------------------------------------
-# Fig. 5 (Gate Curves): 3-Panel Equal-Width Monotonic Gate Curves
+# Fig. 4 (Gate Curves): 3-Panel Equal-Width Monotonic Softplus Gates Across All 3 Backbones
 # ---------------------------------------------------------------------------
 def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
-    has_gf = 'gated_film' in eval_data and 'learned_gate_curve' in eval_data['gated_film']
-    has_purm = 'purm_pointpillar' in eval_data and 'learned_gate_curve' in eval_data['purm_pointpillar']
+    has_pp = 'purm_pointpillar_v2' in eval_data and 'learned_gate_curve' in eval_data['purm_pointpillar_v2']
     has_sec = (
         'second_purm' in eval_data and 'learned_gate_curve' in eval_data['second_purm']
         and 'second_purm_v2' in eval_data and 'learned_gate_curve' in eval_data['second_purm_v2']
     )
-    if not (has_gf or has_purm or has_sec):
+    has_cp = 'centerpoint_purm' in eval_data and 'learned_gate_curve' in eval_data['centerpoint_purm']
+    if not (has_pp or has_sec or has_cp):
         return
 
-    n_cols = int(has_gf) + int(has_purm) + int(has_sec)
+    n_cols = int(has_pp) + int(has_sec) + int(has_cp)
     fig, axes = plt.subplots(1, n_cols, figsize=(4.1 * n_cols, 3.65), dpi=300, sharey=True)
     if n_cols == 1:
         axes = [axes]
@@ -487,33 +787,24 @@ def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
         ax.grid(True, color=PALETTE['grid'], linewidth=0.6)
         add_panel_label(ax, letter, dx=-0.09 if show_ylabel else -0.05, dy=1.03)
 
-    if has_gf:
-        ax = axes[ax_idx]
-        gc = eval_data['gated_film']['learned_gate_curve']
-        d = np.array(gc['distances_m'])
-        style_gate_ax(ax, 'a', 'Gated-FiLM v1 (PointPillars)', show_ylabel=(ax_idx == 0))
-        ax.plot(d, gc['gate_rho'], color=PALETTE['blue'], lw=2.1, label='$g_{\\rho}(R)$ (Reflectance)')
-        ax.plot(d, gc['gate_delta_rho'], color=PALETTE['ochre'], lw=2.0, ls='-.', label='$g_{\\Delta\\rho}(R)$ (Contrast)')
-        ax.text(31.5, 0.56, '$R_{\\mathrm{ref}} = 30$ m', fontsize=7.6, color='#475569')
-        ax.legend(loc='lower left', fontsize=7.6)
-        ax_idx += 1
+    specs = [
+        ('$g_{\\rho}$ (Calibrated $\\hat{\\rho}$)', PALETTE['blue'], '-'),
+        ('$g_{\\Delta\\rho}$ (Range Contrast)', PALETTE['teal'], '--'),
+        ('$g_{\\delta\\rho}$ (Intra-Voxel)', PALETTE['ochre'], '-.'),
+        ('$g_{\\pi}$ (Retro-Refl. $\\pi_{\\mathrm{retro}}$)', PALETTE['red'], '-'),
+    ]
 
-    if has_purm:
+    if has_pp:
         ax = axes[ax_idx]
-        gc = eval_data['purm_pointpillar']['learned_gate_curve']
+        gc = eval_data['purm_pointpillar_v2']['learned_gate_curve']
         d = np.array(gc['distances_m'])
         ch = np.array(gc['all_channels'])
-        style_gate_ax(ax, 'b', 'PURM-Pillar (4-Ch Monotonic)', show_ylabel=(ax_idx == 0))
-        specs = [
-            ('$g_{\\rho}$ (Calibrated $\\hat{\\rho}$)', PALETTE['blue'], '-'),
-            ('$g_{\\Delta\\rho}$ (Range Contrast)', PALETTE['teal'], '--'),
-            ('$g_{\\delta\\rho}$ (Intra-Pillar)', PALETTE['ochre'], '-.'),
-            ('$g_{\\pi}$ (Retro-Refl. $\\pi_{\\mathrm{retro}}$)', PALETTE['red'], '-'),
-        ]
+        style_gate_ax(ax, 'a', 'PointPillars + PURM (Softplus)', show_ylabel=(ax_idx == 0))
         for c_i, (lbl, col, ls) in enumerate(specs):
             if c_i < ch.shape[1]:
                 ax.plot(d, ch[:, c_i], color=col, ls=ls, lw=2.3 if c_i == 3 else 1.7, label=lbl)
-        ax.legend(loc='lower left', fontsize=7.5)
+        ax.text(28.4, 0.52, '$R_{\\mathrm{ref}} = 30$ m', fontsize=7.5, color='#475569', ha='right')
+        ax.legend(loc='lower left', fontsize=7.4)
         ax_idx += 1
 
     if has_sec:
@@ -523,18 +814,30 @@ def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
         d = np.array(gc2['distances_m'])
         ch1 = np.array(gc1['all_channels'])
         ch2 = np.array(gc2['all_channels'])
-        style_gate_ax(ax, 'c', 'SECOND: v1 ReLU vs. v2 Softplus', show_ylabel=(ax_idx == 0))
-        ax.plot(d, ch1[:, 0], color='#64748B', ls=':', lw=1.8, label='v1 ReLU $g_{\\rho}$ (stalled)')
-        ax.plot(d, ch1[:, 3], color='#94A3B8', ls='--', lw=1.8, label='v1 ReLU $g_{\\pi}$ (stalled)')
-        ax.plot(d, ch2[:, 2], color=PALETTE['ochre'], ls='-.', lw=2.0, label='v2 Softplus $g_{\\delta\\rho}$ (active)')
-        ax.plot(d, ch2[:, 3], color=PALETTE['teal'], ls='-', lw=2.3, label='v2 Softplus $g_{\\pi}$ (active)')
-        ax.legend(loc='lower left', fontsize=7.5)
+        style_gate_ax(ax, 'b', 'SECOND: ReLU Ablation vs. Softplus', show_ylabel=(ax_idx == 0))
+        ax.plot(d, ch1[:, 0], color='#64748B', ls=':', lw=1.8, label='ReLU $g_{\\rho}$ (stalled)')
+        ax.plot(d, ch1[:, 3], color='#94A3B8', ls='--', lw=1.8, label='ReLU $g_{\\pi}$ (stalled)')
+        ax.plot(d, ch2[:, 2], color=PALETTE['ochre'], ls='-.', lw=2.0, label='Softplus $g_{\\delta\\rho}$ (active)')
+        ax.plot(d, ch2[:, 3], color=PALETTE['teal'], ls='-', lw=2.3, label='Softplus $g_{\\pi}$ (active)')
+        ax.legend(loc='lower left', fontsize=7.4)
+        ax_idx += 1
+
+    if has_cp:
+        ax = axes[ax_idx]
+        gc = eval_data['centerpoint_purm']['learned_gate_curve']
+        d = np.array(gc['distances_m'])
+        ch = np.array(gc['all_channels'])
+        style_gate_ax(ax, 'c', 'CenterPoint + PURM (Softplus)', show_ylabel=(ax_idx == 0))
+        for c_i, (lbl, col, ls) in enumerate(specs):
+            if c_i < ch.shape[1]:
+                ax.plot(d, ch[:, c_i], color=col, ls=ls, lw=2.3 if c_i == 3 else 1.7, label=lbl)
+        ax.legend(loc='lower left', fontsize=7.4)
 
     save_all_formats(fig, out_dir, 'fig_monotonic_gate_curve')
 
 
 # ---------------------------------------------------------------------------
-# Fig. 5/6 (Robustness): 2-Panel Zero-Retraining Radiometric Corruption Chart
+# Fig. 5 (Robustness): 2-Panel Zero-Retraining Radiometric Corruption Chart
 # ---------------------------------------------------------------------------
 def plot_robustness_suite(robust_dir: Path, out_dir: Path):
     if not robust_dir or not robust_dir.exists():
@@ -554,20 +857,20 @@ def plot_robustness_suite(robust_dir: Path, out_dir: Path):
     x = np.arange(len(conds))
 
     pp_series = [
-        ('baseline',                'Raw Baseline',               PALETTE['slate'],  '-.', 'o'),
-        ('intensity_hist',          'Intensity-Hist (Sensors\'24)', PALETTE['ochre'],  ':',  '^'),
-        ('se_fusion',               'SE-Fusion (CVPR\'18)',       PALETTE['indigo'], '--', 's'),
-        ('gated_film',              'Gated-FiLM v1 (Ours)',       PALETTE['blue'],   '-',  'D'),
-        ('purm_pointpillar',        'PURM-Pillar (Ours)',         PALETTE['teal'],   '-',  '*'),
-        ('purm_pointpillar_radaug', 'PURM-Pillar + RadAug',       PALETTE['red'],    '-',  'P'),
+        ('baseline',                   'Raw Baseline',                 PALETTE['slate'],  '-.', 'o'),
+        ('intensity_hist',             'Intensity-Hist (Sensors\'24)', PALETTE['ochre'],  ':',  '^'),
+        ('se_fusion',                  'SE-Fusion (CVPR\'18)',         PALETTE['indigo'], '--', 's'),
+        ('purm_pointpillar_v2',        'PURM (Ours)',                  PALETTE['teal'],   '-',  '*'),
+        ('baseline_radaug',            'Raw Baseline + RadAug',        PALETTE['blue'],   '--', 'D'),
+        ('purm_pointpillar_v2_radaug', 'PURM + RadAug (Ours)',         PALETTE['red'],    '-',  'P'),
     ]
     for key, lbl, col, ls, mk in pp_series:
         if key not in data:
             continue
         vals = [data[key]['corruptions'][c]['car_3d_mod_r40'] for c in conds]
-        is_hero = key in {'gated_film', 'purm_pointpillar', 'purm_pointpillar_radaug'}
+        is_hero = key in {'purm_pointpillar_v2', 'purm_pointpillar_v2_radaug'}
         ax1.plot(x, vals, color=col, ls=ls, marker=mk,
-                 markersize=7.0 if mk in {'*', 'P'} else 5.2,
+                 markersize=7.2 if mk in {'*', 'P'} else 5.2,
                  markeredgecolor='white', markeredgewidth=0.6,
                  lw=2.1 if is_hero else 1.5, label=lbl)
 
@@ -576,15 +879,15 @@ def plot_robustness_suite(robust_dir: Path, out_dir: Path):
     ax1.set_xticklabels(cond_labels, fontsize=8.0)
     ax1.set_ylabel('Car 3D Moderate AP@0.70 (R40, %)')
     ax1.set_title('PointPillars Under Radiometric Shifts', fontweight='bold', pad=8)
-    ax1.set_ylim(25, 62)
+    ax1.set_ylim(28, 60)
     ax1.grid(True, color=PALETTE['grid'], linewidth=0.6)
     ax1.legend(loc='lower left', fontsize=7.4)
 
     sec_series = [
-        ('second_baseline',      'SECOND Baseline (MeanVFE)',       PALETTE['slate'],  '--', 'o'),
-        ('second_purm_v2',       'SECOND + PURM-Voxel v2 (Ours)',   PALETTE['teal'],   '-',  '*'),
-        ('centerpoint_baseline', 'CenterPoint Baseline (FP32)',     PALETTE['indigo'], '--', 's'),
-        ('centerpoint_purm',     'CenterPoint + PURM-Voxel v2',     PALETTE['blue'],   '-',  'D'),
+        ('second_baseline',      'SECOND Baseline (MeanVFE)',     PALETTE['slate'],  '--', 'o'),
+        ('second_purm_v2',       'SECOND + PURM (Ours)',          PALETTE['teal'],   '-',  '*'),
+        ('centerpoint_baseline', 'CenterPoint Baseline (FP32)',   PALETTE['indigo'], '--', 's'),
+        ('centerpoint_purm',     'CenterPoint + PURM (Ours)',     PALETTE['blue'],   '-',  'D'),
     ]
     all_sec = []
     for key, lbl, col, ls, mk in sec_series:
@@ -606,7 +909,7 @@ def plot_robustness_suite(robust_dir: Path, out_dir: Path):
     ax2.set_ylabel('Car 3D Moderate AP@0.70 (R40, %)')
     ax2.set_title('Sparse 3D Backbones (SECOND & CenterPoint)', fontweight='bold', pad=8)
     if all_sec:
-        ax2.set_ylim(48.5, max(all_sec) + 2.5)
+        ax2.set_ylim(51.5, max(all_sec) + 2.5)
     ax2.grid(True, color=PALETTE['grid'], linewidth=0.6)
     ax2.legend(loc='lower left', fontsize=7.6)
 
@@ -638,7 +941,7 @@ def main():
 
     diag_key = f'car_rotated_bev_iou{args.iou}'
     plot_authentic_pr_and_f1(eval_data, diag_key, out_dir)
-    plot_distance_and_fp(eval_data, diag_key, out_dir)
+    plot_distance_and_fp(eval_data, diag_key, out_dir, all_seeds_root=eval_dir.parent)
     plot_gate_curve_comparison(eval_data, out_dir)
     if args.robust_dir:
         plot_robustness_suite(Path(args.robust_dir), out_dir)
