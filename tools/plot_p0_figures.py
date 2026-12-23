@@ -433,8 +433,8 @@ def plot_purm_architecture_vector(out_dir: Path):
     )
     ax.add_patch(bg_top)
     ax.text(
-        2.55, 6.06, 'Geometry Main Path  (Raw 3D Coordinates Stay Untouched; Exact Baseline at Training Start)',
-        ha='left', va='center', fontsize=8.6, fontweight='bold', color=PALETTE['blue'],
+        2.55, 6.06, 'Front-End Geometry Stream  (Inside VFE, Before CNN Backbone; Exact Baseline at t = 0)',
+        ha='left', va='center', fontsize=8.4, fontweight='bold', color=PALETTE['blue'],
         bbox=dict(boxstyle='round,pad=0.22', facecolor=PALETTE['blue_pill'], edgecolor='#93B7DC', lw=0.75),
         zorder=4,
     )
@@ -486,11 +486,11 @@ def plot_purm_architecture_vector(out_dir: Path):
         (2.55, 5.38), 4.20, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor=PALETTE['blue_pill'], edgecolor=PALETTE['blue'], lw=1.05, zorder=4,
     ))
-    ax.text(4.65, 5.59, 'Standard Backbone Encoder', ha='center', va='center',
+    ax.text(4.65, 5.59, 'Front-End VFE (Pillar / Voxel)', ha='center', va='center',
             fontsize=8.8, fontweight='bold', color=PALETTE['blue'], zorder=5)
     _draw_mini_pillar_voxel(ax, 2.70, 4.28, 3.90, 0.98)
-    ax.text(4.65, 4.07, 'Baseline pillar or voxel features (3D geometry untouched)',
-            ha='center', va='center', fontsize=7.2, color=PALETTE['subink'], zorder=5)
+    ax.text(4.65, 4.07, 'Initial PillarVFE or MeanVFE encoding (raw 3D xyz untouched)',
+            ha='center', va='center', fontsize=7.1, color=PALETTE['subink'], zorder=5)
 
     # --- Top Row Card B: Gentle Residual Modulation (FiLM) ---
     ax.add_patch(FancyBboxPatch(
@@ -562,11 +562,11 @@ def plot_purm_architecture_vector(out_dir: Path):
         (12.22, 3.98), 2.18, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor='#E2E8F0', edgecolor=PALETTE['slate'], lw=1.05, zorder=4,
     ))
-    ax.text(13.31, 4.19, '3D Object Detection', ha='center', va='center',
-            fontsize=8.6, fontweight='bold', color=PALETTE['ink'], zorder=5)
+    ax.text(13.31, 4.19, 'CNN Backbone & Head', ha='center', va='center',
+            fontsize=8.3, fontweight='bold', color=PALETTE['ink'], zorder=5)
     _draw_mini_bev_output(ax, 12.34, 2.95, 1.94, 0.92)
-    ax.text(13.31, 2.58, 'Works with PointPillars,\nSECOND & CenterPoint',
-            ha='center', va='center', fontsize=7.4, color=PALETTE['ink'], linespacing=1.28, zorder=5)
+    ax.text(13.31, 2.58, 'PointPillars (2D CNN)\nSECOND / CenterPoint (3D)',
+            ha='center', va='center', fontsize=7.2, color=PALETTE['ink'], linespacing=1.28, zorder=5)
 
     # --- Crisp 90-Degree Orthogonal Visio Connectors ---
     # Split bus from Input
@@ -589,10 +589,10 @@ def plot_purm_architecture_vector(out_dir: Path):
         lx=mid_x3 + 0.62, ly=3.44,
     )
 
-    # Top-Right Modulation -> Right Detector Output
+    # Top-Right Modulation -> Right CNN Backbone & Head
     visio_ortho_arrow(
         ax, [(11.45, 4.84), (11.88, 4.84), (11.88, 3.32), (12.22, 3.32)],
-        color=PALETTE['teal'], label='Refined\nFeatures',
+        color=PALETTE['teal'], label='To CNN\nBackbone',
         lx=11.88, ly=5.28,
     )
 
