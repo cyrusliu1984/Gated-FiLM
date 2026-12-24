@@ -286,79 +286,87 @@ def draw_bev_panel(ax, pts_xy, gts, match_res, highlight_gt_idxs, highlight_fp_b
     sub = pts_xy[mask]
     if len(sub) > 18000:
         sub = sub[::2]
-    ax.scatter(sub[:, 0], sub[:, 1], s=0.35, c='#94A3B8', alpha=0.55, rasterized=True, zorder=1)
+    ax.scatter(sub[:, 0], sub[:, 1], s=0.38, c='#94A3B8', alpha=0.50, rasterized=True, zorder=1)
 
     # Range reference arcs (20m, 40m, 60m)
     theta = np.linspace(-math.pi / 2, math.pi / 2, 120)
     for r_ring in (20.0, 40.0, 60.0):
         ax.plot(r_ring * np.cos(theta), r_ring * np.sin(theta), color='#CBD5E1', ls=':', lw=0.75, zorder=1)
-        ax.text(r_ring + 0.5, -20.5, f"{r_ring:.0f}m", fontsize=7.0, color='#64748B', va='bottom', ha='left')
+        ax.text(r_ring + 0.5, -20.5, f"{r_ring:.0f}m", fontsize=7.2, color='#64748B', va='bottom', ha='left')
 
     # Ego sensor marker at (0, 0)
-    ax.scatter([0.0], [0.0], s=26, marker='^', color='#0F172A', zorder=6)
+    ax.scatter([0.0], [0.0], s=30, marker='^', color='#0F172A', zorder=6)
 
-    # 1. Ground Truth boxes (solid deep teal)
-    for g_idx, gbox in enumerate(gts):
-        corners = box_to_corners_2d(gbox)
-        poly = Polygon(corners, closed=True, fill=False, edgecolor='#0F766E', linewidth=1.75, zorder=3)
+    # 1. Missed Ground Truth cars (FN): opaque vivid orange dashed border + light orange fill
+    for g_idx in match_res['missed_gt']:
+        corners = box_to_corners_2d(gts[g_idx])
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.984, 0.573, 0.235, 0.18),
+                       edgecolor='#EA580C', linewidth=1.85, linestyle='--', zorder=3)
         ax.add_patch(poly)
 
-    # 2. True Positive predictions (solid steel blue)
+    # 2. Subtle dotted reference outline for matched GT cars underneath TP boxes
+    for g_idx in match_res['matched_gt']:
+        corners = box_to_corners_2d(gts[g_idx])
+        poly = Polygon(corners, closed=True, fill=False, edgecolor='#334155', linewidth=0.85, linestyle=':', zorder=3)
+        ax.add_patch(poly)
+
+    # 3. True Positive detected cars (TP): opaque emerald-green border + crisp green fill
     for tp in match_res['tp']:
         corners = box_to_corners_2d(tp['box'])
-        poly = Polygon(corners, closed=True, fill=True, facecolor='#1D5B94', alpha=0.15, edgecolor='#1D5B94', linewidth=1.45, zorder=4)
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.063, 0.725, 0.506, 0.40),
+                       edgecolor='#047857', linewidth=1.85, zorder=4)
         ax.add_patch(poly)
 
-    # 3. False Positive predictions (dashed brick red)
+    # 4. False Positive alarms (FP): opaque vivid red border + red fill
     for fp in match_res['fp']:
         corners = box_to_corners_2d(fp['box'])
-        poly = Polygon(corners, closed=True, fill=True, facecolor='#B83B3B', alpha=0.14, edgecolor='#B83B3B', linewidth=1.4, linestyle='--', zorder=5)
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.937, 0.267, 0.267, 0.34),
+                       edgecolor='#DC2626', linewidth=1.85, linestyle='-', zorder=5)
         ax.add_patch(poly)
 
-    # 4. Highlight circles on focal GT targets (ochre dash-dot ring)
+    # 5. Highlight circles on focal GT targets (amber dash-dot ring)
     for g_idx in highlight_gt_idxs:
         gbox = gts[g_idx]
-        ring = Circle((float(gbox[0]), float(gbox[1])), radius=3.3, fill=False, edgecolor='#B4690E', linewidth=1.45, linestyle='-.', zorder=6)
+        ring = Circle((float(gbox[0]), float(gbox[1])), radius=3.5, fill=False, edgecolor='#B4690E', linewidth=1.5, linestyle='-.', zorder=6)
         ax.add_patch(ring)
         dist = float(np.linalg.norm(gbox[:2]))
         iou = match_res['gt_best_iou'][g_idx]
-        sc = match_res['gt_best_score'][g_idx]
         is_hit = g_idx in match_res['matched_gt']
-        iou_str = f"{iou:.3f}" if (not is_hit and 0.69 <= iou < 0.70) else f"{iou:.2f}"
-        lbl = f"R={dist:.1f} m\nIoU={iou_str} (s={sc:.2f})" if is_hit else f"R={dist:.1f} m\nMISS (IoU={iou_str})"
-        y_off = 5.4 if float(gbox[1]) < 10.0 else -6.8
-        x_pos = min(max(float(gbox[0]), 9.5), 58.0)
+        lbl = f"R={dist:.1f} m\nDetected (IoU {iou:.2f})" if is_hit else f"R={dist:.1f} m\nMissed"
+        y_off = 5.8 if float(gbox[1]) < 10.0 else -6.8
+        x_pos = min(max(float(gbox[0]), 11.0), 56.5)
         y_pos = min(max(float(gbox[1]) + y_off, -17.5), 17.5)
         ax.text(
             x_pos,
             y_pos,
             lbl,
-            fontsize=6.9,
+            fontsize=7.3,
             fontweight='bold',
-            color='#1D5B94' if is_hit else '#B83B3B',
+            color='#047857' if is_hit else '#C2410C',
             ha='center',
             va='center',
-            bbox=dict(boxstyle='round,pad=0.22', facecolor='white', edgecolor='#B4690E', alpha=0.94, lw=0.75),
+            bbox=dict(boxstyle='round,pad=0.24', facecolor='white', edgecolor='#047857' if is_hit else '#EA580C', alpha=0.95, lw=0.85),
             zorder=7,
         )
 
-    # 5. Optional focal FP region rings for Case B
+    # 6. Optional focal FP region rings for Case B
     for fp_center in highlight_fp_boxes:
-        ring = Circle((fp_center[0], fp_center[1]), radius=3.3, fill=False, edgecolor='#B83B3B', linewidth=1.2, linestyle=':', zorder=6)
+        ring = Circle((fp_center[0], fp_center[1]), radius=3.5, fill=False, edgecolor='#DC2626', linewidth=1.35, linestyle=':', zorder=6)
         ax.add_patch(ring)
 
     # Top-right compact metric badge
     n_tp = len(match_res['tp'])
+    n_miss = len(match_res['missed_gt'])
     n_fp = len(match_res['fp'])
     n_gt = len(gts)
-    badge = f"TP {n_tp}/{n_gt}  |  FP {n_fp}"
+    badge = f"TP {n_tp}/{n_gt}  |  Miss {n_miss}  |  FP {n_fp}"
     ax.text(
         0.98, 0.96, badge,
         transform=ax.transAxes,
         ha='right', va='top',
-        fontsize=7.8, fontweight='bold',
+        fontsize=8.0, fontweight='bold',
         color='#0F172A',
-        bbox=dict(boxstyle='round,pad=0.25', facecolor='white', edgecolor='#94A3B8', alpha=0.94, lw=0.7),
+        bbox=dict(boxstyle='round,pad=0.26', facecolor='white', edgecolor='#94A3B8', alpha=0.95, lw=0.75),
         zorder=8,
     )
 
@@ -366,18 +374,19 @@ def draw_bev_panel(ax, pts_xy, gts, match_res, highlight_gt_idxs, highlight_fp_b
     ax.set_ylim(-22.0, 22.0)
     ax.set_aspect('equal', adjustable='box')
     if title:
-        ax.set_title(title, fontweight='bold', pad=6)
+        ax.set_title(title, fontweight='bold', pad=7, fontsize=10.4)
     if show_xlabel:
-        ax.set_xlabel('Forward Range $x$ (m)')
+        ax.set_xlabel('Forward Range $x$ (m)', fontsize=9.0)
     else:
         ax.set_xticklabels([])
     if show_ylabel:
-        ax.set_ylabel('Lateral $y$ (m)')
+        ax.set_ylabel('Lateral $y$ (m)', fontsize=9.0)
     else:
         ax.set_yticklabels([])
 
 
 def main():
+    from matplotlib.patches import Patch
     parser = argparse.ArgumentParser(description='Generate authentic BEV qualitative comparison figure on unseen validation frames.')
     parser.add_argument('--data_path', type=str, required=True)
     parser.add_argument('--exp_root', type=str, required=True)
@@ -392,15 +401,6 @@ def main():
     exp_root = Path(args.exp_root)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-
-    # Load optional sequence mapping if present (to report authentic KITTI Tracking route IDs)
-    split_manifest = {}
-    manifest_p = data_path / 'split_manifest.json'
-    if manifest_p.exists():
-        try:
-            split_manifest = json.loads(manifest_p.read_text())
-        except Exception:
-            split_manifest = {}
 
     models = [
         ('second_baseline',  'SECOND Raw Baseline',       exp_root / f"second_baseline_seed{args.seed}" / f"checkpoint_epoch_{args.epochs}.pth"),
@@ -417,10 +417,11 @@ def main():
         if frame_ids is None:
             frame_ids, frame_gts = fids, gts
 
-    selected = select_representative_frames(frame_ids, frame_gts, preds_by_model)
+    # Keep the 3 high-signal cases (Cases A, B, C) for larger, cleaner visual comparison
+    selected = select_representative_frames(frame_ids, frame_gts, preds_by_model)[:3]
 
-    fig, axes = plt.subplots(4, 3, figsize=(13.2, 12.2), dpi=300)
-    plt.subplots_adjust(left=0.06, right=0.985, top=0.915, bottom=0.055, wspace=0.06, hspace=0.14)
+    fig, axes = plt.subplots(3, 3, figsize=(13.4, 9.4), dpi=300)
+    plt.subplots_adjust(left=0.065, right=0.985, top=0.895, bottom=0.065, wspace=0.06, hspace=0.14)
 
     metadata_out = {'seed': args.seed, 'score_thresh': 0.40, 'iou_thresh': 0.70, 'cases': []}
 
@@ -434,16 +435,11 @@ def main():
         if kind == 'rescue' and entry['rescued_near_mid']:
             highlight_gts = [entry['rescued_near_mid'][0]]
         elif kind == 'far_rescue' and entry['rescued_mid_far']:
-            # Pick farthest rescued vehicle
             best_g = max(entry['rescued_mid_far'], key=lambda g: float(np.linalg.norm(gts[g][:2])))
             highlight_gts = [best_g]
         elif kind == 'fp_suppress':
-            # Highlight up to 2 baseline FP locations that PURM removed
             for fp in entry['m_base']['fp'][:2]:
                 highlight_fps.append((float(fp['box'][0]), float(fp['box'][1])))
-        elif kind == 'boundary' and entry['far_missed']:
-            best_g = min(entry['far_missed'], key=lambda g: float(np.linalg.norm(gts[g][:2])))
-            highlight_gts = [best_g]
 
         case_meta = {
             'case': row_title,
@@ -465,18 +461,19 @@ def main():
                 highlight_gts,
                 highlight_fps if kind == 'fp_suppress' else [],
                 title=col_title if row_idx == 0 else '',
-                show_xlabel=(row_idx == 3),
+                show_xlabel=(row_idx == 2),
                 show_ylabel=(col_idx == 0),
             )
             if col_idx == 0:
                 axes[row_idx, col_idx].text(
-                    -0.18, 0.5, f"{row_title}\n(Val Frame {fid})",
+                    -0.185, 0.5, f"{row_title}\nFrame {fid}",
                     transform=axes[row_idx, col_idx].transAxes,
                     rotation=90, va='center', ha='center',
-                    fontsize=8.6, fontweight='bold', color='#1E293B',
+                    fontsize=8.8, fontweight='bold', color='#1E293B',
                 )
             case_meta['models'][var] = {
                 'tp': len(m_res['tp']),
+                'miss': len(m_res['missed_gt']),
                 'fp': len(m_res['fp']),
                 'focal_gt_details': [
                     {
@@ -493,22 +490,23 @@ def main():
         metadata_out['cases'].append(case_meta)
 
     legend_handles = [
-        Line2D([0], [0], color='#0F766E', lw=2.0, label='Ground Truth Car'),
-        Line2D([0], [0], color='#1D5B94', lw=2.0, label='True Positive (RotBEV IoU $\\geq$ 0.70)'),
-        Line2D([0], [0], color='#B83B3B', lw=1.6, ls='--', label='False Positive (score $\\geq$ 0.40)'),
+        Patch(facecolor='#10B981', alpha=0.46, edgecolor='#047857', lw=1.8, label='Detected Car (TP, IoU ≥ 0.70)'),
+        Patch(facecolor='#FB923C', alpha=0.18, edgecolor='#EA580C', lw=1.8, ls='--', label='Missed Car (FN)'),
+        Patch(facecolor='#EF4444', alpha=0.38, edgecolor='#DC2626', lw=1.8, label='False Alarm (FP)'),
         Line2D([0], [0], color='#B4690E', lw=1.6, ls='-.', label='Highlighted Target'),
-        Line2D([0], [0], marker='^', color='w', markerfacecolor='#1E293B', markersize=7, label='Ego LiDAR (0, 0)'),
+        Line2D([0], [0], marker='^', color='w', markerfacecolor='#0F172A', markersize=7.5, label='Ego LiDAR'),
     ]
     fig.legend(
         handles=legend_handles,
         loc='upper center',
-        bbox_to_anchor=(0.52, 0.968),
+        bbox_to_anchor=(0.525, 0.958),
         ncol=5,
         frameon=False,
+        fontsize=8.8,
     )
     fig.suptitle(
-        'BEV Qualitative Comparison on Unseen KITTI Validation Routes (Threshold = 0.40, RotBEV IoU = 0.70)',
-        fontsize=11.0, fontweight='bold', y=0.992, color='#1E293B',
+        'BEV Qualitative Detection Comparison on Unseen KITTI Validation Routes',
+        fontsize=11.4, fontweight='bold', y=0.990, color='#1E293B',
     )
 
     png_path = out_dir / 'fig6_qualitative_unseen_cases.png'

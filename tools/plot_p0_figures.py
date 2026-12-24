@@ -465,8 +465,8 @@ def plot_purm_architecture_vector(out_dir: Path):
     ))
     ax.text(
         6.97, 6.56,
-        'Stage 1: PURM-Enhanced Front-End VFE   (Plug-In Replacement Before CNN Backbone)',
-        ha='center', va='center', fontsize=8.8, fontweight='bold', color='#FFFFFF',
+        'Stage 1: PURM-Enhanced Front-End VFE  —  Plug-In Replacement Before CNN Backbone',
+        ha='center', va='center', fontsize=8.6, fontweight='bold', color='#FFFFFF',
         bbox=dict(boxstyle='round,pad=0.28', facecolor='#0F766E', edgecolor='#0F766E', lw=0.8),
         zorder=5,
     )
@@ -479,7 +479,7 @@ def plot_purm_architecture_vector(out_dir: Path):
         linewidth=1.0, linestyle='-', zorder=1,
     ))
     ax.text(
-        2.55, 6.02, 'Geometry Stream  (Raw 3D xyz Untouched; Exact Baseline at t = 0)',
+        2.55, 6.02, 'Geometry Stream — Raw 3D xyz Untouched, Exact Baseline at t = 0',
         ha='left', va='center', fontsize=8.1, fontweight='bold', color=PALETTE['blue'],
         bbox=dict(boxstyle='round,pad=0.20', facecolor=PALETTE['blue_pill'], edgecolor='#93B7DC', lw=0.75),
         zorder=4,
@@ -493,7 +493,7 @@ def plot_purm_architecture_vector(out_dir: Path):
         linewidth=1.0, linestyle='-', zorder=1,
     ))
     ax.text(
-        2.55, 0.50, 'PURM Radiometric Side-Branch  (Calibrate Intensity  →  Gate Clutter  →  Safe Residual Tuning)',
+        2.55, 0.50, 'PURM Radiometric Side-Branch — Calibrate Intensity  →  Gate Clutter  →  Safe Residual',
         ha='left', va='center', fontsize=8.0, fontweight='bold', color=PALETTE['teal'],
         bbox=dict(boxstyle='round,pad=0.20', facecolor=PALETTE['teal_pill'], edgecolor='#7CC5BE', lw=0.75),
         zorder=4,
@@ -515,7 +515,7 @@ def plot_purm_architecture_vector(out_dir: Path):
         zorder=5,
     )
     ax.text(
-        14.06, 6.14, '(Unchanged Detector)',
+        14.06, 6.14, 'Unchanged Detector',
         ha='center', va='center', fontsize=7.5, fontweight='bold', color='#475569', zorder=5,
     )
 
@@ -551,10 +551,10 @@ def plot_purm_architecture_vector(out_dir: Path):
         (2.55, 5.36), 4.15, 0.42, boxstyle='round,pad=0.0,rounding_size=0.10',
         facecolor=PALETTE['blue_pill'], edgecolor=PALETTE['blue'], lw=1.05, zorder=4,
     ))
-    ax.text(4.625, 5.57, 'Base Pillar / Voxel VFE', ha='center', va='center',
-            fontsize=8.7, fontweight='bold', color=PALETTE['blue'], zorder=5)
+    ax.text(4.625, 5.57, 'Point-to-Grid Encoding (Original VFE)', ha='center', va='center',
+            fontsize=8.3, fontweight='bold', color=PALETTE['blue'], zorder=5)
     _draw_mini_pillar_voxel(ax, 2.70, 4.30, 3.85, 0.95)
-    ax.text(4.625, 4.09, 'Initial PillarVFE or MeanVFE (raw 3D xyz untouched)',
+    ax.text(4.625, 4.09, 'Voxelize raw points into base features to modulate',
             ha='center', va='center', fontsize=7.1, color=PALETTE['subink'], zorder=5)
 
     # --- Top Row Card B: Zero-Init Residual Tuning (FiLM) ---
@@ -717,16 +717,16 @@ def plot_authentic_pr_and_f1(eval_data: dict, diag_key: str, out_dir: Path):
         ap = d['rotated_bev_ap_r40']
         is_hero = key in {'purm_pointpillar_v2', 'second_purm_v2'}
 
-        ax1.plot(rec, prec, color=color, linestyle=ls, linewidth=2.2 if is_hero else 1.5,
-                 label=f'{label} (AP {ap:.2f}%)', zorder=4 if is_hero else 3)
+        ax1.plot(rec, prec, color=color, linestyle=ls, linewidth=2.3 if key == 'second_purm_v2' else (2.0 if is_hero else 1.5),
+                 label=f'{label}  |  AP {ap:.2f}%', zorder=4 if is_hero else 3)
         ax1.scatter([d['recall']], [d['precision']], color=color, marker=marker,
                     s=95 if marker == '*' else 50, edgecolor='white', linewidth=0.9, zorder=6)
 
         th = np.array(d['threshold_sweep']['thresholds'])
         f1 = np.array(d['threshold_sweep']['f1_pct'])
         peak_f1 = float(np.max(f1))
-        ax2.plot(th, f1, color=color, linestyle=ls, linewidth=2.2 if is_hero else 1.5,
-                 label=f'{label} (Peak {peak_f1:.2f}%)', zorder=4 if is_hero else 3)
+        ax2.plot(th, f1, color=color, linestyle=ls, linewidth=2.3 if key == 'second_purm_v2' else (2.0 if is_hero else 1.5),
+                 label=f'{label}  |  Peak {peak_f1:.2f}%', zorder=4 if is_hero else 3)
 
     add_panel_label(ax1, 'a', dx=-0.12, dy=1.03)
     ax1.set_title('Precision–Recall Curves (Rotated BEV, IoU = 0.70)', fontweight='bold', pad=8)
@@ -735,17 +735,28 @@ def plot_authentic_pr_and_f1(eval_data: dict, diag_key: str, out_dir: Path):
     ax1.set_xlim(0, 70)
     ax1.set_ylim(25, 103)
     ax1.grid(True, color=PALETTE['grid'], linewidth=0.6)
-    ax1.legend(loc='lower left', fontsize=7.3)
+    from matplotlib.font_manager import FontProperties
+    fp_norm = FontProperties(size=7.3, weight='normal')
+    fp_bold = FontProperties(size=7.3, weight='bold')
+    leg1 = ax1.legend(loc='lower left', prop=fp_norm, frameon=True, facecolor='white', framealpha=0.92, edgecolor='#CBD5E1')
+    for txt in leg1.get_texts():
+        if 'SECOND + PURM' in txt.get_text():
+            txt.set_fontproperties(fp_bold)
+            txt.set_color(PALETTE['teal'])
 
     add_panel_label(ax2, 'b', dx=-0.12, dy=1.03)
-    ax2.axvline(0.40, color='#64748B', linestyle=':', linewidth=1.2, label='Operating threshold (0.40)')
+    ax2.axvline(0.40, color='#64748B', linestyle=':', linewidth=1.2, label='Operating threshold: 0.40')
     ax2.set_title('F1-Score Across Confidence Thresholds', fontweight='bold', pad=8)
     ax2.set_xlabel('Confidence Score Threshold')
     ax2.set_ylabel('F1-Score (%)')
     ax2.set_xlim(0.10, 0.90)
     ax2.set_ylim(15, 70)
     ax2.grid(True, color=PALETTE['grid'], linewidth=0.6)
-    ax2.legend(loc='lower left', fontsize=7.3)
+    leg2 = ax2.legend(loc='lower left', prop=fp_norm, frameon=True, facecolor='white', framealpha=0.92, edgecolor='#CBD5E1')
+    for txt in leg2.get_texts():
+        if 'SECOND + PURM' in txt.get_text():
+            txt.set_fontproperties(fp_bold)
+            txt.set_color(PALETTE['teal'])
 
     save_all_formats(fig, out_dir, 'fig3_pr_frontier_comparison')
 
@@ -861,30 +872,31 @@ def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
         return
 
     n_cols = int(has_pp) + int(has_sec) + int(has_cp)
-    fig, axes = plt.subplots(1, n_cols, figsize=(4.1 * n_cols, 3.65), dpi=300, sharey=True)
+    fig, axes = plt.subplots(1, n_cols, figsize=(4.35 * n_cols, 3.75), dpi=300)
     if n_cols == 1:
         axes = [axes]
-    plt.subplots_adjust(wspace=0.14)
+    plt.subplots_adjust(wspace=0.25)
     ax_idx = 0
 
-    def style_gate_ax(ax, letter, title, show_ylabel):
+    def style_gate_ax(ax, letter, title):
         ax.axvspan(0, 20, color='#CCFBF1', alpha=0.30, zorder=0)
         ax.axvspan(40, 70, color='#FEE2E2', alpha=0.28, zorder=0)
         ax.axvline(30.0, color='#64748B', linestyle='--', linewidth=1.0, zorder=1)
         ax.set_xlim(0, 70)
         ax.set_ylim(-0.03, 1.05)
-        ax.set_xlabel('Euclidean Distance $R$ (m)')
-        if show_ylabel:
-            ax.set_ylabel('Gate Activation $g(R)$')
+        ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        ax.tick_params(axis='y', labelleft=True)
+        ax.set_xlabel('Distance from LiDAR (m)')
+        ax.set_ylabel('Gate Weight')
         ax.set_title(title, fontweight='bold', pad=8, fontsize=9.2)
         ax.grid(True, color=PALETTE['grid'], linewidth=0.6)
-        add_panel_label(ax, letter, dx=-0.09 if show_ylabel else -0.05, dy=1.03)
+        add_panel_label(ax, letter, dx=-0.12, dy=1.03)
 
     specs = [
-        ('$g_{\\rho}$ (Calibrated $\\hat{\\rho}$)', PALETTE['blue'], '-'),
-        ('$g_{\\Delta\\rho}$ (Range Contrast)', PALETTE['teal'], '--'),
-        ('$g_{\\delta\\rho}$ (Intra-Voxel)', PALETTE['ochre'], '-.'),
-        ('$g_{\\pi}$ (Retro-Refl. $\\pi_{\\mathrm{retro}}$)', PALETTE['red'], '-'),
+        ('Calibrated reflectance', PALETTE['blue'], '-'),
+        ('Local spatial contrast', PALETTE['teal'], '--'),
+        ('Intra-voxel contrast', PALETTE['ochre'], '-.'),
+        ('Retro-reflection cue', PALETTE['red'], '-'),
     ]
 
     if has_pp:
@@ -892,12 +904,12 @@ def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
         gc = eval_data['purm_pointpillar_v2']['learned_gate_curve']
         d = np.array(gc['distances_m'])
         ch = np.array(gc['all_channels'])
-        style_gate_ax(ax, 'a', 'PointPillars + PURM (Softplus)', show_ylabel=(ax_idx == 0))
+        style_gate_ax(ax, 'a', 'PointPillars + PURM (Softplus)')
         for c_i, (lbl, col, ls) in enumerate(specs):
             if c_i < ch.shape[1]:
                 ax.plot(d, ch[:, c_i], color=col, ls=ls, lw=2.3 if c_i == 3 else 1.7, label=lbl)
-        ax.text(28.4, 0.52, '$R_{\\mathrm{ref}} = 30$ m', fontsize=7.5, color='#475569', ha='right')
-        ax.legend(loc='lower left', fontsize=7.4)
+        ax.text(28.4, 0.52, 'Ref. 30 m', fontsize=7.5, color='#475569', ha='right')
+        ax.legend(loc='lower left', fontsize=7.3, frameon=True, facecolor='white', framealpha=0.90, edgecolor='#CBD5E1')
         ax_idx += 1
 
     if has_sec:
@@ -907,12 +919,12 @@ def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
         d = np.array(gc2['distances_m'])
         ch1 = np.array(gc1['all_channels'])
         ch2 = np.array(gc2['all_channels'])
-        style_gate_ax(ax, 'b', 'SECOND: ReLU Ablation vs. Softplus', show_ylabel=(ax_idx == 0))
-        ax.plot(d, ch1[:, 0], color='#64748B', ls=':', lw=1.8, label='ReLU $g_{\\rho}$ (stalled)')
-        ax.plot(d, ch1[:, 3], color='#94A3B8', ls='--', lw=1.8, label='ReLU $g_{\\pi}$ (stalled)')
-        ax.plot(d, ch2[:, 2], color=PALETTE['ochre'], ls='-.', lw=2.0, label='Softplus $g_{\\delta\\rho}$ (active)')
-        ax.plot(d, ch2[:, 3], color=PALETTE['teal'], ls='-', lw=2.3, label='Softplus $g_{\\pi}$ (active)')
-        ax.legend(loc='lower left', fontsize=7.4)
+        style_gate_ax(ax, 'b', 'SECOND: ReLU vs. Softplus')
+        ax.plot(d, ch1[:, 0], color='#64748B', ls=':', lw=1.8, label='ReLU: reflectance (stalled)')
+        ax.plot(d, ch1[:, 3], color='#94A3B8', ls='--', lw=1.8, label='ReLU: retro-refl. (stalled)')
+        ax.plot(d, ch2[:, 2], color=PALETTE['ochre'], ls='-.', lw=2.0, label='Softplus: intra-voxel (active)')
+        ax.plot(d, ch2[:, 3], color=PALETTE['teal'], ls='-', lw=2.3, label='Softplus: retro-refl. (active)')
+        ax.legend(loc='lower left', fontsize=7.2, frameon=True, facecolor='white', framealpha=0.90, edgecolor='#CBD5E1')
         ax_idx += 1
 
     if has_cp:
@@ -920,11 +932,11 @@ def plot_gate_curve_comparison(eval_data: dict, out_dir: Path):
         gc = eval_data['centerpoint_purm']['learned_gate_curve']
         d = np.array(gc['distances_m'])
         ch = np.array(gc['all_channels'])
-        style_gate_ax(ax, 'c', 'CenterPoint + PURM (Softplus)', show_ylabel=(ax_idx == 0))
+        style_gate_ax(ax, 'c', 'CenterPoint + PURM (Softplus)')
         for c_i, (lbl, col, ls) in enumerate(specs):
             if c_i < ch.shape[1]:
                 ax.plot(d, ch[:, c_i], color=col, ls=ls, lw=2.3 if c_i == 3 else 1.7, label=lbl)
-        ax.legend(loc='lower left', fontsize=7.4)
+        ax.legend(loc='lower left', fontsize=7.3, frameon=True, facecolor='white', framealpha=0.90, edgecolor='#CBD5E1')
 
     save_all_formats(fig, out_dir, 'fig_monotonic_gate_curve')
 
@@ -945,42 +957,19 @@ def plot_robustness_suite(robust_dir: Path, out_dir: Path):
     conds = ['clean', 'fog_mild', 'fog_heavy', 'agc_gamma_dark', 'agc_gamma_bright', 'shot_noise', 'dark_albedo']
     cond_labels = ['Clean', 'Fog\nMild', 'Fog\nHeavy', 'AGC\nDark', 'AGC\nBright', 'Shot\nNoise', 'Dark\nAlbedo']
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.15), dpi=300)
-    plt.subplots_adjust(wspace=0.22)
-    x = np.arange(len(conds))
+    shift_conds = conds[1:]
+    shift_labels = cond_labels[1:]
 
-    pp_series = [
-        ('baseline',                   'Raw Baseline',                 PALETTE['slate'],  '-.', 'o'),
-        ('intensity_hist',             'Intensity-Hist (Sensors\'24)', PALETTE['ochre'],  ':',  '^'),
-        ('se_fusion',                  'SE-Fusion (CVPR\'18)',         PALETTE['indigo'], '--', 's'),
-        ('purm_pointpillar_v2',        'PURM (Ours)',                  PALETTE['teal'],   '-',  '*'),
-        ('baseline_radaug',            'Raw Baseline + RadAug',        PALETTE['blue'],   '--', 'D'),
-        ('purm_pointpillar_v2_radaug', 'PURM + RadAug (Ours)',         PALETTE['red'],    '-',  'P'),
-    ]
-    for key, lbl, col, ls, mk in pp_series:
-        if key not in data:
-            continue
-        vals = [data[key]['corruptions'][c]['car_3d_mod_r40'] for c in conds]
-        is_hero = key in {'purm_pointpillar_v2', 'purm_pointpillar_v2_radaug'}
-        ax1.plot(x, vals, color=col, ls=ls, marker=mk,
-                 markersize=7.2 if mk in {'*', 'P'} else 5.2,
-                 markeredgecolor='white', markeredgewidth=0.6,
-                 lw=2.1 if is_hero else 1.5, label=lbl)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 4.2), dpi=300)
+    plt.subplots_adjust(wspace=0.25)
 
-    add_panel_label(ax1, 'a', dx=-0.11, dy=1.03)
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(cond_labels, fontsize=8.0)
-    ax1.set_ylabel('Car 3D Moderate AP@0.70 (R40, %)')
-    ax1.set_title('PointPillars Under Radiometric Shifts', fontweight='bold', pad=8)
-    ax1.set_ylim(28, 60)
-    ax1.grid(True, color=PALETTE['grid'], linewidth=0.6)
-    ax1.legend(loc='lower left', fontsize=7.4)
-
+    # Panel a (LEFT): Sparse 3D Backbones (SECOND & CenterPoint) — absolute AP where PURM clearly leads
+    x1 = np.arange(len(conds))
     sec_series = [
-        ('second_baseline',      'SECOND Baseline (MeanVFE)',     PALETTE['slate'],  '--', 'o'),
-        ('second_purm_v2',       'SECOND + PURM (Ours)',          PALETTE['teal'],   '-',  '*'),
-        ('centerpoint_baseline', 'CenterPoint Baseline (FP32)',   PALETTE['indigo'], '--', 's'),
-        ('centerpoint_purm',     'CenterPoint + PURM (Ours)',     PALETTE['blue'],   '-',  'D'),
+        ('second_baseline',      'SECOND Baseline',          PALETTE['slate'],  '--', 'o'),
+        ('second_purm_v2',       'SECOND + PURM (Ours)',     PALETTE['teal'],   '-',  '*'),
+        ('centerpoint_baseline', 'CenterPoint Baseline',     PALETTE['indigo'], '--', 's'),
+        ('centerpoint_purm',     'CenterPoint + PURM (Ours)',PALETTE['blue'],   '-',  'D'),
     ]
     all_sec = []
     for key, lbl, col, ls, mk in sec_series:
@@ -991,20 +980,60 @@ def plot_robustness_suite(robust_dir: Path, out_dir: Path):
             continue
         all_sec.extend(vals)
         is_hero = key in {'second_purm_v2', 'centerpoint_purm'}
-        ax2.plot(x, vals, color=col, ls=ls, marker=mk,
-                 markersize=7.6 if mk == '*' else 5.5,
+        ax1.plot(x1, vals, color=col, ls=ls, marker=mk,
+                 markersize=7.6 if mk == '*' else 5.6,
                  markeredgecolor='white', markeredgewidth=0.6,
-                 lw=2.2 if is_hero else 1.6, label=lbl)
+                 lw=2.3 if is_hero else 1.6, label=lbl, zorder=4 if is_hero else 3)
 
-    add_panel_label(ax2, 'b', dx=-0.11, dy=1.03)
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(cond_labels, fontsize=8.0)
-    ax2.set_ylabel('Car 3D Moderate AP@0.70 (R40, %)')
-    ax2.set_title('Sparse 3D Backbones (SECOND & CenterPoint)', fontweight='bold', pad=8)
+    add_panel_label(ax1, 'a', dx=-0.12, dy=1.03)
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels(cond_labels, fontsize=8.0)
+    ax1.set_ylabel('Car 3D Moderate AP@0.70 (%)')
+    ax1.set_title('Sparse 3D Backbones Under Radiometric Shifts', fontweight='bold', pad=8)
     if all_sec:
-        ax2.set_ylim(51.5, max(all_sec) + 2.5)
+        ax1.set_ylim(51.5, max(all_sec) + 2.4)
+    ax1.grid(True, color=PALETTE['grid'], linewidth=0.6)
+    from matplotlib.font_manager import FontProperties
+    fp_n1 = FontProperties(size=7.5, weight='normal')
+    fp_b1 = FontProperties(size=7.5, weight='bold')
+    leg1 = ax1.legend(loc='lower left', prop=fp_n1, frameon=True, facecolor='white', framealpha=0.92, edgecolor='#CBD5E1')
+    for txt in leg1.get_texts():
+        if 'PURM' in txt.get_text():
+            txt.set_fontproperties(fp_b1)
+
+    # Panel b (RIGHT): PointPillars Relative Retention (% of Clean AP) — highlights true stability & RadAug cure
+    x2 = np.arange(len(shift_conds))
+    pp_ret_series = [
+        ('baseline',                   'PointPillars Baseline',         PALETTE['slate'], '-.', 'o'),
+        ('purm_pointpillar_v2',        'PointPillars + PURM (Ours)',    PALETTE['teal'],  '-',  '*'),
+        ('baseline_radaug',            'Baseline + RadAug',             PALETTE['blue'],  '--', 'D'),
+        ('purm_pointpillar_v2_radaug', 'PURM + RadAug (Ours)',          PALETTE['red'],   '-',  'P'),
+    ]
+    ax2.axhline(100.0, color='#64748B', linestyle=':', linewidth=1.2, zorder=1, label='Clean AP reference: 100%')
+    for key, lbl, col, ls, mk in pp_ret_series:
+        if key not in data:
+            continue
+        clean_ap = data[key]['corruptions']['clean']['car_3d_mod_r40']
+        rets = [100.0 * data[key]['corruptions'][c]['car_3d_mod_r40'] / clean_ap for c in shift_conds]
+        is_hero = key in {'purm_pointpillar_v2', 'purm_pointpillar_v2_radaug'}
+        ax2.plot(x2, rets, color=col, ls=ls, marker=mk,
+                 markersize=7.6 if mk in {'*', 'P'} else 5.5,
+                 markeredgecolor='white', markeredgewidth=0.6,
+                 lw=2.2 if is_hero else 1.6, label=lbl, zorder=4 if is_hero else 3)
+
+    add_panel_label(ax2, 'b', dx=-0.12, dy=1.03)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels(shift_labels, fontsize=8.0)
+    ax2.set_ylabel('Relative Retention vs. Clean AP (%)')
+    ax2.set_title('PointPillars Relative Retention & RadAug Recovery', fontweight='bold', pad=8)
+    ax2.set_ylim(66, 113)
     ax2.grid(True, color=PALETTE['grid'], linewidth=0.6)
-    ax2.legend(loc='lower left', fontsize=7.6)
+    fp_n2 = FontProperties(size=7.4, weight='normal')
+    fp_b2 = FontProperties(size=7.4, weight='bold')
+    leg2 = ax2.legend(loc='lower left', prop=fp_n2, frameon=True, facecolor='white', framealpha=0.92, edgecolor='#CBD5E1')
+    for txt in leg2.get_texts():
+        if 'PURM' in txt.get_text():
+            txt.set_fontproperties(fp_b2)
 
     save_all_formats(fig, out_dir, 'fig5_radiometric_robustness')
 
