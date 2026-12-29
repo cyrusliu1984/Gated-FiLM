@@ -297,31 +297,62 @@ def draw_bev_panel(ax, pts_xy, gts, match_res, highlight_gt_idxs, highlight_fp_b
     # Ego sensor marker at (0, 0)
     ax.scatter([0.0], [0.0], s=30, marker='^', color='#0F172A', zorder=6)
 
-    # 1. Missed Ground Truth cars (FN): opaque vivid orange dashed border + light orange fill
-    for g_idx in match_res['missed_gt']:
+    # Classify FPs into Misaligned Box (0.10 <= IoU < 0.70 on real GT) vs Background Clutter (IoU < 0.10)
+    def _in_fov(box):
+        return (0.0 <= float(box[0]) <= 70.5) and (-22.0 <= float(box[1]) <= 22.0)
+
+    vis_gt = [g for g in range(len(gts)) if _in_fov(gts[g])]
+    tps_vis = [tp for tp in match_res['tp'] if _in_fov(tp['box'])]
+    matched_vis = {tp['gt_idx'] for tp in tps_vis if tp['gt_idx'] in vis_gt}
+    misaligned_fps, clutter_fps, misaligned_gt = [], [], set()
+    for fp in match_res['fp']:
+        if not _in_fov(fp['box']):
+            continue
+        best_iou, best_g = 0.0, -1
+        for g_idx in vis_gt:
+            iv = rotated_bev_iou(fp['box'], gts[g_idx])
+            if iv > best_iou:
+                best_iou, best_g = iv, g_idx
+        if best_iou >= 0.10:
+            misaligned_fps.append(fp)
+            if best_g not in matched_vis:
+                misaligned_gt.add(best_g)
+        else:
+            clutter_fps.append(fp)
+    truly_missed = [g for g in vis_gt if g not in matched_vis and g not in misaligned_gt]
+
+    # 1. Truly Missed Ground Truth cars (FN, no box): opaque vivid orange dashed border + light orange fill
+    for g_idx in truly_missed:
         corners = box_to_corners_2d(gts[g_idx])
-        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.984, 0.573, 0.235, 0.18),
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.984, 0.573, 0.235, 0.16),
                        edgecolor='#EA580C', linewidth=1.85, linestyle='--', zorder=3)
         ax.add_patch(poly)
 
-    # 2. Subtle dotted reference outline for matched GT cars underneath TP boxes
-    for g_idx in match_res['matched_gt']:
+    # 2. Subtle dotted reference outline for matched & misaligned GT cars
+    for g_idx in (matched_vis | misaligned_gt):
         corners = box_to_corners_2d(gts[g_idx])
         poly = Polygon(corners, closed=True, fill=False, edgecolor='#334155', linewidth=0.85, linestyle=':', zorder=3)
         ax.add_patch(poly)
 
-    # 3. True Positive detected cars (TP): opaque emerald-green border + crisp green fill
-    for tp in match_res['tp']:
+    # 3. Accurate Detections (TP, IoU >= 0.70): vivid emerald-green filled box
+    for tp in tps_vis:
         corners = box_to_corners_2d(tp['box'])
-        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.063, 0.725, 0.506, 0.40),
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.063, 0.725, 0.506, 0.42),
                        edgecolor='#047857', linewidth=1.85, zorder=4)
         ax.add_patch(poly)
 
-    # 4. False Positive alarms (FP): opaque vivid red border + red fill
-    for fp in match_res['fp']:
+    # 4. Misaligned Box predictions (LocErr, 0.10 <= IoU < 0.70): vivid violet box
+    for fp in misaligned_fps:
         corners = box_to_corners_2d(fp['box'])
-        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.937, 0.267, 0.267, 0.34),
-                       edgecolor='#DC2626', linewidth=1.85, linestyle='-', zorder=5)
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.545, 0.361, 0.965, 0.32),
+                       edgecolor='#6D28D9', linewidth=1.85, linestyle='-', zorder=4.5)
+        ax.add_patch(poly)
+
+    # 5. Pure Background Clutter (BgFP, IoU = 0): vivid red filled box
+    for fp in clutter_fps:
+        corners = box_to_corners_2d(fp['box'])
+        poly = Polygon(corners, closed=True, fill=True, facecolor=(0.937, 0.267, 0.267, 0.42),
+                       edgecolor='#DC2626', linewidth=1.95, linestyle='-', zorder=5)
         ax.add_patch(poly)
 
     # 5. Highlight circles on focal GT targets (amber dash-dot ring)
@@ -354,19 +385,19 @@ def draw_bev_panel(ax, pts_xy, gts, match_res, highlight_gt_idxs, highlight_fp_b
         ring = Circle((fp_center[0], fp_center[1]), radius=3.5, fill=False, edgecolor='#DC2626', linewidth=1.35, linestyle=':', zorder=6)
         ax.add_patch(ring)
 
-    # Top-right compact metric badge
-    n_tp = len(match_res['tp'])
-    n_miss = len(match_res['missed_gt'])
-    n_fp = len(match_res['fp'])
-    n_gt = len(gts)
-    badge = f"TP {n_tp}/{n_gt}  |  Miss {n_miss}  |  FP {n_fp}"
+    # Top-right compact visible-FOV metric badge
+    n_tp = len(tps_vis)
+    n_loc = len(misaligned_fps)
+    n_bg = len(clutter_fps)
+    n_gt = len(vis_gt)
+    badge = f"TP {n_tp}/{n_gt}  |  LocErr {n_loc}  |  BgFP {n_bg}"
     ax.text(
         0.98, 0.96, badge,
         transform=ax.transAxes,
         ha='right', va='top',
-        fontsize=8.0, fontweight='bold',
+        fontsize=7.7, fontweight='bold',
         color='#0F172A',
-        bbox=dict(boxstyle='round,pad=0.26', facecolor='white', edgecolor='#94A3B8', alpha=0.95, lw=0.75),
+        bbox=dict(boxstyle='round,pad=0.25', facecolor='white', edgecolor='#94A3B8', alpha=0.95, lw=0.75),
         zorder=8,
     )
 
@@ -490,10 +521,10 @@ def main():
         metadata_out['cases'].append(case_meta)
 
     legend_handles = [
-        Patch(facecolor='#10B981', alpha=0.46, edgecolor='#047857', lw=1.8, label='Detected Car (TP, IoU ≥ 0.70)'),
-        Patch(facecolor='#FB923C', alpha=0.18, edgecolor='#EA580C', lw=1.8, ls='--', label='Missed Car (FN)'),
-        Patch(facecolor='#EF4444', alpha=0.38, edgecolor='#DC2626', lw=1.8, label='False Alarm (FP)'),
-        Line2D([0], [0], color='#B4690E', lw=1.6, ls='-.', label='Highlighted Target'),
+        Patch(facecolor=(0.063, 0.725, 0.506, 0.42), edgecolor='#047857', lw=1.8, label='Accurate Detection (TP, IoU ≥ 0.70)'),
+        Patch(facecolor=(0.545, 0.361, 0.965, 0.32), edgecolor='#6D28D9', lw=1.8, label='Misaligned Box (LocErr, IoU < 0.70)'),
+        Patch(facecolor=(0.937, 0.267, 0.267, 0.42), edgecolor='#DC2626', lw=1.8, label='Background Clutter (BgFP, IoU = 0)'),
+        Patch(facecolor=(0.984, 0.573, 0.235, 0.16), edgecolor='#EA580C', lw=1.8, ls='--', label='Missed Car (No Box)'),
         Line2D([0], [0], marker='^', color='w', markerfacecolor='#0F172A', markersize=7.5, label='Ego LiDAR'),
     ]
     fig.legend(
