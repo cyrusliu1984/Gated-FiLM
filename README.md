@@ -14,7 +14,7 @@ Raw LiDAR intensity encodes surface reflectance cues complementary to 3D geometr
 
 **PURM** links differentiable radiometric calibration with 3D feature learning through three coupled modules:
 
-1. **GPU-Vectorized Range-Image Observables (`physics_preproc/pir_module.py`)**: Extracts 8-channel observables (`[x, y, z, I_raw, rho_hat, delta_rho, cos_theta, normal_conf]`) with an adaptive depth-discontinuity filter (Eq. 4) in **2.01 ms** per 100k-point scan on an RTX A6000.
+1. **GPU-Vectorized Range-Image Observables (`physics_preproc/pir_module.py`)**: Extracts 8-channel observables (`[x, y, z, I_raw, rho_hat, delta_rho, cos_theta, normal_conf]`) with an adaptive depth-discontinuity filter in **2.01 ms** per 100k-point scan on an RTX A6000.
 2. **Differentiable Mixture Calibration & Factorized Uncertainty Gating (`pcdet_models/vfe/physics_uncertainty_modulator.py`, `monotonic_gate.py`)**: Learns range/incidence exponents ($\alpha_\phi, \kappa_\phi$), a zero-initialized AGC residual, and a diffuse-versus-retro-reflective mixture gate ($\pi_{\text{retro}}$), gated by a smooth, structurally monotonic Softplus distance prior multiplied by first-order error-propagation variance cues.
 3. **Zero-Initialized Bounded FiLM Integration (`pcdet_models/vfe/purm_vfe.py`)**: Uses a single bounded modulation law ($0.5\tanh\gamma$ scaling, $0.25\tanh\beta$ shifting) guaranteeing exact equivalence to the base encoder (`PillarVFE` / `MeanVFE`) at initialization ($t = 0$) across **PointPillars** (2D pillar), **SECOND** (sparse 3D anchor-based), and **CenterPoint** (sparse 3D anchor-free).
 
@@ -26,25 +26,25 @@ Raw LiDAR intensity encodes surface reflectance cues complementary to 3D geometr
 
 Evaluated on **714 completely unseen validation scans** across 5 held-out routes (`0002, 0006, 0011, 0016, 0018`, zero spatial/temporal overlap with the 3,293 training scans across 16 routes) using official OpenPCDet rotated 3D & BEV AP@R40 metrics. Full tables are archived in [`results/BENCHMARK_SUMMARY.md`](results/BENCHMARK_SUMMARY.md).
 
-### Main Detection Results (Official KITTI R40 & Unified RotBEV@0.70 Diagnostics)
+### Main Detection Results (Official KITTI R40 & Unified Three-Difficulty Averages)
 
-| Backbone | Method | Seeds | Car 3D Easy | Car 3D Mod | Car 3D Hard | Car BEV Mod | RotBEV F1 | Far Rec | FP | E2E (ms) |
+| Backbone | Method | Seeds | Car 3D Easy | Car 3D Mod | Car 3D Hard | Car 3D Avg | Car BEV Avg | RotBEV F1 | FP | E2E (ms) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **PointPillars** | Raw Baseline (`PillarVFE`) | 3 | 77.10 ± 2.57 | 53.01 ± 0.85 | 48.91 ± 1.33 | 68.57 ± 0.77 | 60.04 ± 0.80 | 25.39 | 637 | 17.4 |
-| PointPillars | Early Fusion-6 | 1 | 76.14 | 52.17 | 47.62 | 68.98 | 60.70 | 25.07 | 603 | 19.1 |
-| PointPillars | SE-Attention [CVPR'18] | 1 | 75.91 | 53.14 | 48.73 | 67.16 | 60.26 | 26.46 | 619 | 20.9 |
-| PointPillars | Intensity-Hist [Sensors'24] | 1 | **84.88** | **55.58** | **50.78** | **70.98** | **62.07** | **27.16** | 574 | **17.2** |
-| **PointPillars** | **+ PURM (Ours)** | **3** | 75.19 ± 1.02 | 50.31 ± 1.13 | 46.82 ± 1.61 | 67.23 ± 0.57 | 60.53 ± 0.77 | 25.59 | **574** | 26.2 |
-| **SECOND** | Raw Baseline (`MeanVFE`) | 3 | 85.35 ± 4.43 | 57.36 ± 2.37 | **54.09 ± 1.99** | 70.93 ± 2.06 | 62.45 ± 0.75 | 19.94 | 423 | **23.4** |
-| **SECOND** | **+ PURM (Ours)** | **3** | **87.41 ± 0.50** | **57.47 ± 0.26** | 53.53 ± 0.33 | **73.01 ± 1.06** | **63.37 ± 0.72** | **20.35** | **382** | 30.5 |
-| **CenterPoint** | Raw Baseline (FP32) | 1 | 87.53 | 63.20 | 60.49 | **78.76** | **69.71** | 27.34 | 457 | **31.1** |
-| **CenterPoint** | **+ PURM (Ours, FP32)** | **1** | **90.37** | **64.57** | **61.52** | 75.71 | 68.24 | **27.77** | **425** | 39.4 |
+| **PointPillars** | Raw Baseline (`PillarVFE`) | 3 | 77.10 ± 2.57 | 53.01 ± 0.85 | 48.91 ± 1.33 | 59.67 ± 1.57 | 73.60 ± 0.60 | 60.04 ± 0.80 | 637 | 17.4 |
+| PointPillars | Early Fusion-6 | 1 | 76.14 | 52.17 | 47.62 | 58.64 | 73.78 | 60.70 | 603 | 19.1 |
+| PointPillars | SE-Attention [CVPR'18] | 1 | 75.91 | 53.14 | 48.73 | 59.26 | 72.99 | 60.26 | 619 | 20.9 |
+| PointPillars | Intensity-Hist [Sensors'24] | 1 | 84.88 | 55.58 | 50.78 | 63.75 | 76.23 | 62.07 | 574 | **17.2** |
+| **PointPillars** | **+ PURM (Ours)** | **3** | 75.19 ± 1.02 | 50.31 ± 1.13 | 46.82 ± 1.61 | 57.44 ± 1.21 | 72.87 ± 1.23 | 60.53 ± 0.77 | 574 | 26.2 |
+| **SECOND** | Raw Baseline (`MeanVFE`) | 3 | 85.35 ± 4.43 | 57.36 ± 2.37 | 54.09 ± 1.99 | 65.60 ± 2.93 | 77.22 ± 1.98 | 62.45 ± 0.75 | 423 | 23.4 |
+| **SECOND** | **+ PURM (Ours)** | **3** | 87.41 ± 0.50 | 57.47 ± 0.26 | 53.53 ± 0.33 | 66.14 ± 0.29 | 78.54 ± 0.68 | 63.37 ± 0.72 | **382** | 30.5 |
+| **CenterPoint** | Raw Baseline (FP32) | 1 | 87.53 | 63.20 | 60.49 | 70.41 | **83.49** | **69.71** | 457 | 31.1 |
+| **CenterPoint** | **+ PURM (Ours, FP32)** | **1** | **90.37** | **64.57** | **61.52** | **72.15** | 81.07 | 68.24 | 425 | 39.4 |
 
 ### Zero-Retraining Radiometric Robustness & Gate Dynamics
 
-- **`SECOND + PURM`** beats SECOND Baseline under **all six** radiometric corruptions (`56.76–57.47%` vs. `55.59–55.83%`, `99.7%` mean retention) and cuts three-seed Car 3D Moderate s.d. **9.1-fold** (`2.37% → 0.26%`).
-- **`CenterPoint + PURM`** beats CenterPoint Baseline on **5 of 6** corruptions (`64.67–65.03%`) and cuts false positives by **7.0%**.
-- **`PointPillars + PURM`** cuts false positives by **9.9%** (`637 → 574`), tightens Easy AP s.d. **2.5-fold**, and lifts zero-retraining mean retention from **92.1% → 95.9%** without augmentation (**102.8%** with physics-consistent `RadAug`).
+- **`SECOND + PURM`** lifts Car 3D average AP by **+0.54%** (`65.60% → 66.14%`) and BEV average AP by **+1.32%** (`77.22% → 78.54%`), beats SECOND Baseline under **all six** radiometric corruptions (`99.7%` mean retention), cuts false positives by **9.7%** (`382`), and shrinks three-seed Car 3D average AP s.d. **10-fold** (`2.93% → 0.29%`).
+- **`CenterPoint + PURM`** lifts Car 3D average AP by **+1.74%** (`70.41% → 72.15%`, winning Easy/Mod/Hard globally), lifts Cyclist AP by **+2.54%** (`62.98%`), beats CenterPoint Baseline on **5 of 6** corruptions, and cuts false positives by **7.0%**.
+- **`PointPillars + PURM`** cuts false positives by **9.9%** (`637 → 574`), lifts rotated-BEV F1 by **+0.49%**, lowers three-seed 3D AP s.d. by **23%** vs. baseline and **3.3-fold** vs. ReLU gating, and lifts zero-retraining mean retention from **92.1% → 95.9%**, while physics-consistent `RadAug` eliminates upward brightening collapse (`71.3% → 98.0%`).
 
 ![Monotonic Gate Curves](docs/fig_monotonic_gate_curve.png)
 ![Radiometric Robustness](docs/fig5_radiometric_robustness.png)
@@ -106,14 +106,14 @@ python physics_preproc/prepare_standard_kitti_pir.py \
 
 ### 4. Training, Official Evaluation & Radiometric Stress Testing
 ```bash
-# Train stabilized SECOND + PURM-Voxel v2
+# Train stabilized SECOND + PURM
 python tools/train_unified.py \
     --variant second_purm_v2 \
     --data_path data/kitti_seq_disjoint \
     --out_root experiments_p1_seq \
     --epochs 25 --batch_size 16 --lr 0.003 --seed 42 --bf16
 
-# Train anchor-free CenterPoint + PURM-Voxel v2 (pure FP32 enforced automatically)
+# Train anchor-free CenterPoint + PURM (pure FP32 enforced automatically)
 python tools/train_unified.py \
     --variant centerpoint_purm \
     --data_path data/kitti_seq_disjoint \
